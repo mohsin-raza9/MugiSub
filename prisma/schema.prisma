@@ -14,15 +14,20 @@ enum Role {
 }
 
 model User {
-  id            String   @id @default(uuid())
-  name          String
-  email         String   @unique
-  emailVerified Boolean
-  image         String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  role          Role     @default(User)
-  signature     String?
+  id              String    @id @default(uuid())
+  name            String
+  username        String?   @unique
+  displayUsername String?
+  email           String    @unique
+  emailVerified   Boolean
+  image           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  role            Role      @default(User)
+  signature       String?
+  banned          Boolean?  @default(false)
+  banReason       String?
+  banExpires      DateTime?
 
   sessions Session[]
   accounts Account[]
@@ -31,18 +36,20 @@ model User {
   reviews           Review[]
   newsPosts         NewsPost[]
   uploadedSubtitles Subtitle[]
+  auditLogs         AuditLog[]
 }
 
 model Session {
-  id        String   @id @default(uuid())
-  expiresAt DateTime
-  token     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  ipAddress String?
-  userAgent String?
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String    @id @default(uuid())
+  expiresAt      DateTime
+  token          String    @unique
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  impersonatedBy String?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -81,6 +88,8 @@ model Profile {
   avatar               String?
   bannerImage          String?
   country              String?
+  language             String?  @default("en")
+  timezone             String?  @default("UTC")
   pronouns             String?
   socialLinks          Json?
   animeCompletedCount  Int      @default(0)
@@ -90,6 +99,22 @@ model Profile {
   updatedAt            DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  ipAddress String?
+  userAgent String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
 }
 
 enum AnimeType {
@@ -107,9 +132,21 @@ enum AnimeStatus {
   Upcoming
 }
 
+enum MediaCategory {
+  Anime
+  Movies
+  Dramas
+  Series
+}
+
 model Anime {
   id              String      @id @default(uuid())
   title           String
+  slug            String?       @unique
+  category        MediaCategory?
+  titleEnglish    String?
+  titleJapanese   String?
+  isPublished     Boolean       @default(false)
   description     String?
   type            AnimeType
   status          AnimeStatus
@@ -183,6 +220,8 @@ model Subtitle {
   fileUrl      String
   fileSizeKb   Int?
   isVerified   Boolean        @default(false)
+  isPublished  Boolean        @default(false)
+  versionLabel String?
   downloads    Int            @default(0)
   uploadedById String?
   createdAt    DateTime       @default(now())
