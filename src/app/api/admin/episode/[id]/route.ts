@@ -1,65 +1,82 @@
-import { NextResponse, NextRequest } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { NextResponse } from "next/server";
+import { adminApiError, CatalogueError, adminRead, adminRecordParams, episodeUpdate, badAdminInput, parseAdminBody } from "@/lib/admin-api";
+import { prisma } from "@/lib/prisma";
+import { requireAdminRole } from "@/lib/server-auth";
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(_req: Request, { params }: Context) {
+  const { errorResponse } = await requireAdminRole();
+  if (errorResponse) return errorResponse;
+
+  const path = adminRecordParams.safeParse(await params);
+  if (!path.success) return badAdminInput("Invalid record ID");
   try {
     const episode = await prisma.episode.findUnique({
-      where: { id },
-      include: {
-        subtitles: true,
-      },
+      where: { id: path.data.id },
+      include: { subtitles: true },
     });
-
-    if (!episode) {
-      return NextResponse.json({ error: 'Episode not found' }, { status: 404 });
-    }
-
-    return NextResponse.json(episode);
+    if (!episode) return NextResponse.json({ error: "Episode not found" }, { status: 404 });
+    return adminRead(episode);
   } catch (error) {
-    console.error('Failed to fetch Episode:', error);
-    return NextResponse.json({ error: 'Failed to fetch Episode record' }, { status: 500 });
+    return adminApiError(error, "Failed to fetch Episode record");
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function PATCH(req: Request, { params }: Context) {
+  const { errorResponse } = await requireAdminRole();
+  if (errorResponse) return errorResponse;
+
+  const path = adminRecordParams.safeParse(await params);
+  if (!path.success) return badAdminInput("Invalid record ID");
+  const payload = await parseAdminBody(req, episodeUpdate);
+  if (!payload.success) return badAdminInput();
+  const { id } = path.data;
+
   try {
-    const { id } = await params;
-    const payload = await request.json();
-
-    const updateData: any = {};
-    if (payload.title !== undefined) updateData.title = payload.title?.trim() || null;
-    if (payload.description !== undefined) updateData.description = payload.description?.trim() || null;
-    if (payload.episodeNumber !== undefined) updateData.episodeNumber = parseInt(String(payload.episodeNumber), 10);
-    if (payload.seasonId !== undefined) updateData.seasonId = payload.seasonId || null;
-    if (payload.airingDate !== undefined) updateData.airingDate = payload.airingDate || null;
-    if (payload.airDate !== undefined && !updateData.airingDate) updateData.airingDate = payload.airDate || null;
-
-    const episode = await prisma.episode.update({
-      where: { id },
-      data: updateData,
+    const { airDate, airingDate, seasonId, ...fields } = payload.data;
+    const data = {
+      ...fields,
+      seasonId,
+      airingDate: airingDate === undefined ? airDate : airingDate,
+    };
+    const episode = await prisma.$transaction(async (tx) => {
+      if (seasonId) {
+        const current = await tx.episode.findUnique({ where: { id }, select: { animeId: true } });
+        if (!current) return { error: NextResponse.json({ error: "Episode not found" }, { status: 404 }) };
+        const season = await tx.season.findUnique({
+          where: { id: seasonId, animeId: current.animeId },
+          select: { id: true },
+        });
+        if (!season) return { error: badAdminInput("Season does not belong to this anime") };
+      }
+      return { record: await tx.episode.update({ where: { id }, data }) };
     });
-
-    return NextResponse.json({ success: true, episode });
-  } catch (error: unknown) {
-    console.error('Failed to update Episode:', error);
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
-      return NextResponse.json(
-        { error: 'An episode with this number already exists for this Anime/Season.' },
-        { status: 400 }
-      );
-    }
-    return NextResponse.json({ error: 'Failed to update Episode record' }, { status: 500 });
+    if (episode.error) return episode.error;
+    return NextResponse.json({ success: true, episode: episode.record });
+  } catch (error) {
+    return adminApiError(error, "Failed to update Episode record", "An episode with this number already exists for this Anime.");
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(_req: Request, { params }: Context) {
+  const { errorResponse } = await requireAdminRole();
+  if (errorResponse) return errorResponse;
+
+  const path = adminRecordParams.safeParse(await params);
+  if (!path.success) return badAdminInput("Invalid record ID");
   try {
-    const { id } = await params;
-    await prisma.episode.delete({ where: { id } });
+    const { id } = path.data;
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.episode.findUnique({ where: { id }, select: { id: true } });
+      if (!existing) throw new CatalogueError("Record not found", 404);
+      const removed = await tx.episode.deleteMany({
+        where: { id, subtitles: { none: {} } },
+      });
+      if (!removed.count) throw new CatalogueError("Remove linked records first", 409);
+    }, { isolationLevel: "Serializable" });
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Failed to delete Episode:', error);
-    return NextResponse.json({ error: 'Failed to delete Episode record' }, { status: 500 });
+    return adminApiError(error, "Failed to delete Episode record");
   }
 }

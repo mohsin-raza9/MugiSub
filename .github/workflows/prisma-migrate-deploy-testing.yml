@@ -1,0 +1,133 @@
+name: Deploy approved migrations to Neon testing
+
+on:
+  push:
+    branches:
+      - feature/mugisub-upgrade
+    paths:
+      - .github/workflows/prisma-migrate-deploy-testing.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prisma-migrate-deploy-testing-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-testing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify target and migrations, deploy, and verify status
+        env:
+          DATABASE_URL: ${{ secrets.MUGISUB_TEST_DATABASE_URL }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+          from urllib.parse import unquote, urlsplit
+
+          expected = {
+              "20260702105606_init": "a75218ed0abe43aa2b60dece103a30727a0eba5db8dd83d89027700f20b29be3",
+              "20260709085147_init": "3f8445f89be35054110f71e355a758a1db4d55935b3310557ed658ea69cfaec7",
+              "20260710190043_init": "84078379796a0f6c8ff24b0cd8a6e1e2bc63ed83a50fd705e5b0b075d8a3aa64",
+              "20260717053549_init": "c6de0fc00fad883f85b8aec2df90bd45cc7ab2233d0dde45f240b03f12d5a3c0",
+              "20260717054832_init": "8de14042ee975dad3aac3fd040511ce9c0142cdbaaccad35a7f2fd79ca477255",
+              "20260717115922_init": "30aca8f632fc3fdec7eb7c461312ed9e07b6d971fe251525e0853faa55379948",
+              "20260807022716_init": "b89c7f1ecc1c07e953995b7988a4a7541daca40bebf2224e626c8956676687fa",
+              "20260807023534_init": "d2f786fdf1934b62c05f55cea11ef9a4e455ce12bf2ef8c9b634dbdd65bb70dc",
+              "20261218090000_auth_profile_prerequisites": "55bcb4d763ae22b7e39753f68f715a4c9cae8649b10e3735856fc5525e1d1cca",
+              "20261218090100_audit_log": "a12f9d830216f86f0d671d935022d38f6959152066e133fde5089d3ba9d1a956",
+              "20261218090200_catalogue_publication_foundation": "6b4dbd309c91e3eddf29b1d680588590969cda0c27164799f49949e580381b50",
+          }
+          approved = [
+              "20261218090000_auth_profile_prerequisites",
+              "20261218090100_audit_log",
+              "20261218090200_catalogue_publication_foundation",
+          ]
+
+          def fail(message):
+              print("Deployment failed: " + message, file=sys.stderr)
+              sys.exit(1)
+
+          url = os.environ.get("DATABASE_URL")
+          if not url:
+              fail("testing database secret is missing or empty")
+          try:
+              target = urlsplit(url)
+              valid = (
+                  target.scheme in ("postgresql", "postgres")
+                  and target.hostname == "ep-proud-paper-aodxvtqf.c-2.ap-southeast-1.aws.neon.tech"
+                  and (target.port or 5432) == 5432
+                  and unquote(target.path) == "/neondb"
+              )
+          except ValueError:
+              valid = False
+          if not valid:
+              fail("database target does not match the approved testing endpoint")
+
+          root = Path("prisma/migrations")
+          if not root.is_dir() or root.is_symlink():
+              fail("migration directory is missing or invalid")
+          directories = {p.name for p in root.iterdir() if p.is_dir() or p.is_symlink()}
+          if len(directories) != 11 or directories != set(expected):
+              fail("migration directory set differs from the approved 11")
+          for name, checksum in expected.items():
+              script = root / name / "migration.sql"
+              if not script.is_file() or script.is_symlink():
+                  fail("an approved migration file is missing or invalid")
+              if hashlib.sha256(script.read_bytes()).hexdigest() != checksum:
+                  fail("an approved migration checksum differs")
+
+          def prisma(*args):
+              result = subprocess.run(
+                  ["pnpm", "exec", "prisma", "migrate", *args],
+                  capture_output=True,
+                  text=True,
+                  errors="replace",
+                  check=False,
+              )
+              # Keep Prisma output internal: it can contain connection details.
+              return result.returncode, result.stdout + result.stderr
+
+          code, output = prisma("status")
+          count = re.search(r"(?m)^11 migrations found in prisma/migrations\r?$", output)
+          pending = re.search(
+              r"Following migrations have not yet been applied:\r?\n(.*?)\r?\n\r?\n",
+              output,
+              re.DOTALL,
+          )
+          names = pending.group(1).splitlines() if pending else None
+          if code != 1 or not count or names != approved:
+              fail("pre-deployment status did not show exactly the three approved pending migrations")
+
+          code, output = prisma("deploy")
+          if code != 0:
+              fail("Prisma migrate deploy exited unsuccessfully")
+          code, output = prisma("status")
+          if (
+              code != 0
+              or not re.search(r"(?m)^11 migrations found in prisma/migrations\r?$", output)
+              or "Database schema is up to date!" not in output
+              or "have not yet been applied:" in output
+          ):
+              fail("final status did not confirm all 11 migrations applied")
+
+          print("Deployment success")
+          print("Migrations applied: " + ", ".join(approved))
+          print("Final applied migrations: 11; pending migrations: 0")
+          PY

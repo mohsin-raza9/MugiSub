@@ -38,8 +38,9 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const iconColor = "#3b5998";
   const { data: session } = authClient.useSession();
 
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -48,16 +49,27 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
     setError("");
     setLoading(true);
     try {
-      await authClient.signIn.email({
-        email,
-        password,
-      }, {
-        onError: (ctx: any) => {
-          setError(ctx.error.message);
-        }
-      });
+      const clean = identifier.trim();
+      const isEmail = clean.includes("@");
+      const res = isEmail
+        ? await authClient.signIn.email({
+            email: clean,
+            password,
+            rememberMe,
+          })
+        : await authClient.signIn.username({
+            username: clean,
+            password,
+            rememberMe,
+          });
+
+      if (res.error) {
+        setError("Invalid credentials.");
+      } else {
+        window.location.reload();
+      }
     } catch (err: any) {
-      setError(err?.message || "Login failed");
+      setError("Login failed. Please retry.");
     } finally {
       setLoading(false);
     }
@@ -65,6 +77,7 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
 
   const handleLogout = async () => {
     await authClient.signOut();
+    window.location.href = "/";
   };
 
   const sections = [
@@ -159,12 +172,19 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
               </div>
               <div className="bg-[#bdbfc3] w-full p-2 flex flex-col gap-1 text-[11px] text-black">
                 <span className="font-bold truncate text-[#a11f1f]">{session.user.name}</span>
-                <span className="text-[10px] truncate">{session.user.email}</span>
+                <span className="text-[10px] truncate font-mono text-blue-900">@{session.user.username || 'user'}</span>
+                
+                <Link
+                  href="/profile"
+                  className="w-full mt-1.5 bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-1 flex items-center justify-center transition-colors font-bold text-[10px]"
+                >
+                  My Profile
+                </Link>
 
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full h-6 mt-2 bg-[#800] hover:bg-[#a00] text-white py-0.75 flex items-center justify-center gap-1.5 transition-colors font-bold text-[11px]"
+                  className="w-full h-6 mt-1 bg-[#800] hover:bg-[#a00] text-white py-0.75 flex items-center justify-center gap-1.5 transition-colors font-bold text-[11px]"
                 >
                   <LogOut size={14} color="#ffffff" className="shrink-0" />
                   <span>Logout</span>
@@ -191,10 +211,10 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                 {/* Form Fields */}
                 <div className="flex flex-col gap-1 mt-0.5">
                   <input
-                    type="email"
-                    placeholder="Email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    type="text"
+                    placeholder="Email or Username"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
                     required
                     className="w-full bg-[#f0f5ff] border border-[#999999] px-1 py-0.5 text-[11px] text-black outline-none focus:border-[#555]"
                   />
@@ -219,6 +239,8 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                   <label className="flex items-center gap-1 select-none cursor-pointer">
                     <input
                       type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
                       className="w-3 h-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                     />
                     <span className="text-[10px] text-black">stay logged in</span>
@@ -288,12 +310,20 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                 </div>
                 <div className="bg-[#bdbfc3] w-full p-3 flex flex-col gap-1.5 text-[11px] text-black">
                   <span className="font-bold truncate text-[#a11f1f] text-[12px]">{session.user.name}</span>
-                  <span className="text-[10px] truncate">{session.user.email}</span>
+                  <span className="text-[10px] truncate font-mono text-blue-900">@{session.user.username || 'user'}</span>
+
+                  <Link
+                    href="/profile"
+                    onClick={onClose}
+                    className="w-full mt-1 bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-1.5 flex items-center justify-center transition-colors font-bold text-[11px]"
+                  >
+                    My Profile
+                  </Link>
 
                   <button
                     type="button"
                     onClick={() => { handleLogout(); onClose?.(); }}
-                    className="w-full h-8 mt-2 bg-[#800] hover:bg-[#a00] text-white py-0.75 flex items-center justify-center gap-1.5 transition-colors font-bold text-[11px]"
+                    className="w-full h-8 mt-1 bg-[#800] hover:bg-[#a00] text-white py-0.75 flex items-center justify-center gap-1.5 transition-colors font-bold text-[11px]"
                   >
                     <LogOut size={14} color="#ffffff" className="shrink-0" />
                     <span>Logout</span>
@@ -317,10 +347,10 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
 
                   <div className="flex flex-col gap-1.5">
                     <input
-                      type="email"
-                      placeholder="Email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      type="text"
+                      placeholder="Email or Username"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
                       required
                       className="w-full bg-[#f0f5ff] border border-[#999999] px-2 py-1.5 text-[12px] text-black outline-none focus:border-[#555]"
                     />
@@ -344,6 +374,8 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                     <label className="flex items-center gap-1.5 select-none cursor-pointer">
                       <input
                         type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
                         className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                       />
                       <span className="text-[11px] text-black">stay logged in</span>

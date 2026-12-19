@@ -1,63 +1,64 @@
-import { NextResponse, NextRequest } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { NextResponse } from "next/server";
+import { adminApiError, CatalogueError, adminRead, adminRecordParams, seasonUpdate, badAdminInput, parseAdminBody } from "@/lib/admin-api";
+import { prisma } from "@/lib/prisma";
+import { requireAdminRole } from "@/lib/server-auth";
 
-export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(_req: Request, { params }: Context) {
+  const { errorResponse } = await requireAdminRole();
+  if (errorResponse) return errorResponse;
+
+  const path = adminRecordParams.safeParse(await params);
+  if (!path.success) return badAdminInput("Invalid record ID");
   try {
     const season = await prisma.season.findUnique({
-      where: { id },
-      include: {
-        episodes: true,
-      },
+      where: { id: path.data.id },
+      include: { episodes: true },
     });
-
-    if (!season) {
-      return NextResponse.json({ error: 'Season not found' }, { status: 404 });
-    }
-
-    return NextResponse.json(season);
+    if (!season) return NextResponse.json({ error: "Season not found" }, { status: 404 });
+    return adminRead(season);
   } catch (error) {
-    console.error('Failed to fetch Season:', error);
-    return NextResponse.json({ error: 'Failed to fetch Season record' }, { status: 500 });
+    return adminApiError(error, "Failed to fetch Season record");
   }
 }
 
-export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
+export async function PATCH(req: Request, { params }: Context) {
+  const { errorResponse } = await requireAdminRole();
+  if (errorResponse) return errorResponse;
+
+  const path = adminRecordParams.safeParse(await params);
+  if (!path.success) return badAdminInput("Invalid record ID");
+  const payload = await parseAdminBody(req, seasonUpdate);
+  if (!payload.success) return badAdminInput();
+  const { id } = path.data;
+
   try {
-    const { id } = await context.params;
-    const payload = await request.json();
-
-    const updateData: any = {};
-    if (payload.title !== undefined) updateData.title = payload.title?.trim() || null;
-    if (payload.number !== undefined) updateData.number = parseInt(String(payload.number), 10);
-
-    const season = await prisma.season.update({
-      where: { id },
-      data: updateData,
-    });
-
+    const season = await prisma.season.update({ where: { id }, data: payload.data });
     return NextResponse.json({ success: true, season });
-  } catch (error: unknown) {
-    console.error('Failed to update Season:', error);
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
-      return NextResponse.json(
-        { error: 'A season with this number already exists for this Anime.' },
-        { status: 400 }
-      );
-    }
-    return NextResponse.json({ error: 'Failed to update Season record' }, { status: 500 });
+  } catch (error) {
+    return adminApiError(error, "Failed to update Season record", "A season with this number already exists for this Anime.");
   }
 }
 
-export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
+export async function DELETE(_req: Request, { params }: Context) {
+  const { errorResponse } = await requireAdminRole();
+  if (errorResponse) return errorResponse;
+
+  const path = adminRecordParams.safeParse(await params);
+  if (!path.success) return badAdminInput("Invalid record ID");
   try {
-    const { id } = await context.params;
-    await prisma.season.delete({ where: { id } });
+    const { id } = path.data;
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.season.findUnique({ where: { id }, select: { id: true } });
+      if (!existing) throw new CatalogueError("Record not found", 404);
+      const removed = await tx.season.deleteMany({
+        where: { id, episodes: { none: {} } },
+      });
+      if (!removed.count) throw new CatalogueError("Remove linked records first", 409);
+    }, { isolationLevel: "Serializable" });
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Failed to delete Season:', error);
-    return NextResponse.json({ error: 'Failed to delete Season record' }, { status: 500 });
+    return adminApiError(error, "Failed to delete Season record");
   }
 }
