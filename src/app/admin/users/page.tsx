@@ -246,7 +246,9 @@ export default function AdminUsersPage() {
                         <div className="flex items-center gap-1.5">
                           <span>{user.email}</span>
                           {user.emailVerified && (
-                            <CheckCircle2 size={13} className="text-emerald-600 shrink-0" title="Email Verified" />
+                            <span title="Email Verified">
+                              <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                            </span>
                           )}
                         </div>
                       </td>

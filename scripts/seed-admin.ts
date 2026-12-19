@@ -48,7 +48,6 @@ async function seedAdmin() {
       memoryCost: 19456,
       timeCost: 2,
       parallelism: 1,
-      algorithm: argon2.Algorithm.Argon2id,
     });
 
     console.log("⏳ Creating SuperAdmin user record...");

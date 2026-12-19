@@ -13,7 +13,6 @@ export async function hashPassword(password: string): Promise<string> {
     memoryCost: 19456,
     timeCost: 2,
     parallelism: 1,
-    algorithm: argon2.Algorithm.Argon2id,
   });
 }
 
