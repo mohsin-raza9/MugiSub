@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { publicSubtitleWhere } from '@/lib/public-catalogue';
 
 export async function GET(req: Request) {
   try {
@@ -11,7 +12,7 @@ export async function GET(req: Request) {
     }
 
     const subtitle = await prisma.subtitle.findUnique({
-      where: { id: subtitleId },
+      where: { id: subtitleId, ...publicSubtitleWhere },
       include: {
         anime: true,
         episode: {
@@ -51,7 +52,14 @@ export async function GET(req: Request) {
     const encodedFileName = encodeURIComponent(cleanFileName);
 
     // Fetch the file contents from the URL (Cloudinary)
-    const fileRes = await fetch(subtitle.fileUrl);
+    const url = new URL(subtitle.fileUrl);
+    if (url.origin !== 'https://res.cloudinary.com' || url.username || url.password) {
+      return new Response('Invalid storage location', { status: 502 });
+    }
+    const delivery = url.pathname.includes('/raw/authenticated/')
+      ? (await import('@/lib/subtitle-storage')).subtitleDeliveryUrl(subtitle.fileUrl)
+      : subtitle.fileUrl;
+    const fileRes = await fetch(delivery, { redirect: 'error', cache: 'no-store' });
     if (!fileRes.ok) {
       return new Response('Failed to retrieve file from storage provider', { status: 502 });
     }
@@ -61,11 +69,12 @@ export async function GET(req: Request) {
     return new Response(fileBuffer, {
       headers: {
         'Content-Type': 'application/octet-stream',
-        'Content-Disposition': `attachment; filename="${cleanFileName}"; filename*=UTF-8''${encodedFileName}`,
+        'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="${cleanFileName.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodedFileName}`,
       },
     });
-  } catch (error) {
-    console.error('Failed to download subtitle file:', error);
+  } catch {
+    console.error('Failed to download subtitle file');
     return new Response('Internal server error', { status: 500 });
   }
 }
@@ -79,14 +88,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'subtitleId is required' }, { status: 400 });
     }
 
-    const updatedSubtitle = await prisma.subtitle.update({
-      where: { id: subtitleId },
+    const [updatedSubtitle] = await prisma.subtitle.updateManyAndReturn({
+      where: { id: subtitleId, ...publicSubtitleWhere },
       data: {
         downloads: {
           increment: 1,
         },
       },
     });
+
+    if (!updatedSubtitle) {
+      return NextResponse.json({ error: 'Subtitle not found' }, { status: 404 });
+    }
 
     return NextResponse.json({ success: true, downloads: updatedSubtitle.downloads });
   } catch (error) {

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MessageSquare } from 'lucide-react';
-import { useAnimeStore, AnimeItem } from '@/store/animeStore';
+import type { AnimeItem } from '@/store/animeStore';
 import MediaDownloadSection from '@/components/MediaDownloadSection';
 
 // ─── Dummy / fallback values ──────────────────────────────────────────────────
@@ -31,41 +31,33 @@ interface Props {
 export default function AnimeDetailsPage({ params }: Props) {
   const router = useRouter();
 
-  // Store se data + fetch action
-  const fetchAnimes = useAnimeStore((s) => s.fetchAnimes);
-  const isLoading = useAnimeStore((s) => s.isLoading);
-  const hasFetched = useAnimeStore((s) => s.hasFetched);
-  const getAnimeById = useAnimeStore((s) => s.getAnimeById);
+  // The existing detail URL uses the title ID.
+  const { slug: animeId } = React.use(params);
+  const [detail, setDetail] = useState<{ id: string; anime: AnimeItem } | null>(null);
+  const [files, setFiles] = useState<{ id: string; data: any } | null>(null);
+  const [filesLoading, setFilesLoading] = useState(true);
+  const anime = detail?.id === animeId ? detail.anime : null;
+  const filesData = files?.id === animeId ? files.data : null;
 
-  // params se slug
-  const [animeId, setAnimeId] = React.useState<string>('');
-  const [filesData, setFilesData] = React.useState<any>(null);
-  const [filesLoading, setFilesLoading] = React.useState<boolean>(true);
-
-  const anime = getAnimeById(animeId);
-
-  React.useEffect(() => {
-    params.then((p) => setAnimeId(p.slug));
-  }, [params]);
-
-  // Agar store abhi tak populated nahi to yahan bhi fetch karo
-  // (user seedha URL pe aaya ho)
   useEffect(() => {
-    if (!hasFetched) {
-      fetchAnimes();
-    }
-  }, [hasFetched, fetchAnimes]);
+    const controller = new AbortController();
+    const url = '/api/anime?' + new URLSearchParams({ id: animeId });
 
-  // Ek baar fetch ho jaye aur animeId mil jaye to match karo
-  useEffect(() => {
-    if (!hasFetched || !animeId) return;
+    fetch(url, { cache: 'no-store', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          if (!controller.signal.aborted && response.status === 404) router.replace('/');
+          return;
+        }
+        const anime: AnimeItem = await response.json();
+        if (!controller.signal.aborted) setDetail({ id: animeId, anime });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) console.error('Error fetching anime:', error);
+      });
 
-    const found = getAnimeById(animeId);
-    if (!found) {
-      // Wrong / non-existent ID → homepage pe wapas
-      router.replace('/');
-    }
-  }, [hasFetched, animeId, getAnimeById, router]);
+    return () => controller.abort();
+  }, [animeId, router]);
 
   // Fetch actual seasons/episodes/files data from the API
   useEffect(() => {
@@ -77,14 +69,14 @@ export default function AnimeDetailsPage({ params }: Props) {
         if (isMounted) setFilesLoading(true);
     }, 0);
 
-    fetch(`/api/anime/files?animeId=${anime.id}`)
+    fetch('/api/anime/files?' + new URLSearchParams({ animeId: anime.id }), { cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('Failed to fetch files');
         return res.json();
       })
       .then((data) => {
         if (isMounted) {
-          setFilesData(data);
+          setFiles({ id: anime.id, data });
           setFilesLoading(false);
         }
       })
@@ -101,12 +93,9 @@ export default function AnimeDetailsPage({ params }: Props) {
   }, [anime?.id]);
 
   // ─── Rendering state ────────────────────────────────────────────────────────
-  if (!animeId || isLoading || !hasFetched) {
+  if (!anime) {
     return <LoadingSkeleton />;
   }
-
-  // Agar anime nahi mila to bhi kuch mat dikhao (redirect fire ho rahi hai)
-  if (!anime) return null;
 
   // ─── Field values (with fallbacks) ─────────────────────────────────────────
   const title = orDummy(anime.title, 'Untitled Anime');
