@@ -1,0 +1,39 @@
+name: Prisma migration status check
+
+on:
+  push:
+    branches:
+      - feature/mugisub-upgrade
+    paths:
+      - .github/workflows/prisma-status-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prisma-status-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migration-status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check Prisma migration status
+        env:
+          DATABASE_URL: ${{ secrets.MUGISUB_TEST_DATABASE_URL }}
+        run: |
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo 'Required database secret is missing or empty.' >&2
+            exit 1
+          fi
+          pnpm exec prisma migrate status

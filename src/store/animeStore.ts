@@ -36,14 +36,14 @@ export const useAnimeStore = create<AnimeStore>((set, get) => ({
   hasFetched: false,
   error: null,
 
-  // ─── Fetch all anime from admin API ───────────
+  // ─── Fetch published anime ───────────
   fetchAnimes: async () => {
-    if (get().hasFetched) return;
+    if (get().isLoading) return;
 
     set({ isLoading: true, error: null });
 
     try {
-      const res = await fetch('/api/admin/anime');
+      const res = await fetch('/api/anime', { cache: 'no-store' });
       if (!res.ok) {
         throw new Error(`API error: ${res.status}`);
       }
@@ -51,7 +51,7 @@ export const useAnimeStore = create<AnimeStore>((set, get) => ({
       set({ animes: data, hasFetched: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
-      set({ error: message });
+      set({ animes: [], hasFetched: false, error: message });
     } finally {
       set({ isLoading: false });
     }

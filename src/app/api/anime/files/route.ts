@@ -1,5 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { publicAnimeWhere, publicSubtitleWhere } from '@/lib/public-catalogue';
+
+// Keep the existing fileUrl contract while enforcing publication on every download.
+function publicFile<T extends { id: string }>(subtitle: T) {
+  return { ...subtitle, fileUrl: '/api/subtitles/download?subtitleId=' + encodeURIComponent(subtitle.id) };
+}
+
+function publicEpisode<T extends { subtitles: { id: string }[] }>(episode: T) {
+  return { ...episode, subtitles: episode.subtitles.map(publicFile) };
+}
 
 export async function GET(req: Request) {
   try {
@@ -11,7 +21,7 @@ export async function GET(req: Request) {
     }
 
     const anime = await prisma.anime.findUnique({
-      where: { id: animeId },
+      where: { id: animeId, ...publicAnimeWhere },
       select: {
         id: true,
         title: true,
@@ -23,6 +33,7 @@ export async function GET(req: Request) {
             number: true,
             title: true,
             episodes: {
+              where: { animeId },
               orderBy: { episodeNumber: 'asc' },
               select: {
                 id: true,
@@ -30,12 +41,13 @@ export async function GET(req: Request) {
                 title: true,
                 airingDate: true,
                 subtitles: {
+                  where: publicSubtitleWhere,
                   select: {
                     id: true,
                     language: true,
                     languageName: true,
                     format: true,
-                    fileUrl: true,
+                    versionLabel: true,
                     fileSizeKb: true,
                     isVerified: true,
                     downloads: true,
@@ -54,12 +66,13 @@ export async function GET(req: Request) {
             airingDate: true,
             seasonId: true,
             subtitles: {
+              where: publicSubtitleWhere,
               select: {
                 id: true,
                 language: true,
                 languageName: true,
                 format: true,
-                fileUrl: true,
+                versionLabel: true,
                 fileSizeKb: true,
                 isVerified: true,
                 downloads: true,
@@ -68,13 +81,13 @@ export async function GET(req: Request) {
           },
         },
         subtitle: {
-          where: { episodeId: null },
+          where: { ...publicSubtitleWhere, episodeId: null },
           select: {
             id: true,
             language: true,
             languageName: true,
             format: true,
-            fileUrl: true,
+            versionLabel: true,
             fileSizeKb: true,
             isVerified: true,
             downloads: true,
@@ -87,6 +100,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Anime not found' }, { status: 404 });
     }
 
+    const init = { headers: { 'Cache-Control': 'no-store' } };
     const type = anime.type; // TV, Movie, OVA, ONA, Special, Drama
 
     // Movie type: return direct subtitles attached to the anime (not to any episode)
@@ -95,17 +109,20 @@ export async function GET(req: Request) {
         contentType: 'movie',
         data: {
           title: anime.title,
-          subtitles: anime.subtitle,
+          subtitles: anime.subtitle.map(publicFile),
         },
-      });
+      }, init);
     }
 
     // Series (TV) with seasons: return tabbed seasons with their episodes
     if (type === 'TV' && anime.seasons.length > 0) {
       return NextResponse.json({
         contentType: 'series',
-        seasons: anime.seasons,
-      });
+        seasons: anime.seasons.map((season) => ({
+          ...season,
+          episodes: season.episodes.map(publicEpisode),
+        })),
+      }, init);
     }
 
     // Drama, OVA, ONA, Special, or TV without seasons: flat episode list
@@ -114,8 +131,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       contentType: 'drama',
-      episodes: standaloneEpisodes,
-    });
+      episodes: standaloneEpisodes.map(publicEpisode),
+    }, init);
   } catch (error) {
     console.error('Failed to fetch anime files:', error);
     return NextResponse.json(
