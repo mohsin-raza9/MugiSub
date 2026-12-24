@@ -56,6 +56,18 @@ export const registerSchema = z
     path: ["confirmPassword"],
   });
 
+export const authRegisterSchema = z
+  .object({
+    name: z.string().trim().min(1, "Please enter your full name").max(100, "Name cannot exceed 100 characters"),
+    email: z.string().trim().email("Please provide a valid email address").max(255, "Email is too long"),
+    password: z.string().min(8, "Password must be at least 8 characters").max(100, "Password cannot exceed 100 characters").regex(passwordRegex, passwordErrorMessage),
+    confirmPassword: z.string().min(1, "Password confirmation is required"),
+  })
+  .refine(data => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
 export const loginSchema = z.object({
   identifier: z
     .string()

@@ -56,7 +56,6 @@ export default function CurrentSeasonList() {
                 <div className="flex flex-col gap-1.5">
                   {/* sharp poster frame */}
                   <div className="w-full aspect-3/4 overflow-hidden relative bg-gray-300">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={anime.image || "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=300&q=80"}
                       alt={anime.title}

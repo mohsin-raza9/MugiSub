@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/lib/prisma";
 import { admin, username } from "better-auth/plugins";
@@ -7,11 +8,16 @@ import { catalogueRoles } from "@/lib/admin-permissions";
 import { hashPassword, verifyPassword } from "@/lib/hash";
 import { sendVerificationEmail, sendPasswordResetEmail } from "@/lib/email";
 import { createAuditLog } from "@/lib/audit";
+import { passwordErrorMessage, passwordRegex } from "@/lib/validation";
+import { isEmailVerificationRequired } from "@/lib/auth-config";
 
 const baseURL =
   process.env.BETTER_AUTH_URL ||
   process.env.NEXT_PUBLIC_APP_URL ||
   (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+const requireEmailVerification = isEmailVerificationRequired();
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
 if (!authSecret?.trim()) {
@@ -21,7 +27,28 @@ if (!authSecret?.trim()) {
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
+    transaction: true,
   }),
+
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const passwordField = {
+        "/sign-up/email": "password",
+        "/reset-password": "newPassword",
+        "/change-password": "newPassword",
+        "/set-password": "newPassword",
+        "/admin/create-user": "password",
+        "/admin/set-user-password": "newPassword",
+      }[ctx.path];
+      if (!passwordField) return;
+
+      const password = passwordField === "password" ? ctx.body?.password : ctx.body?.newPassword;
+      if (ctx.path === "/admin/create-user" && password === undefined) return;
+      if (typeof password !== "string" || !passwordRegex.test(password)) {
+        throw new APIError("BAD_REQUEST", { message: passwordErrorMessage });
+      }
+    }),
+  },
 
   baseURL,
   secret: authSecret,
@@ -36,14 +63,26 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 30, // 30 days maximum
     updateAge: 60 * 60 * 24, // 1 day
     cookieCache: {
-      enabled: true,
+      enabled: false,
       maxAge: 5 * 60,
+    },
+  },
+
+  account: {
+    accountLinking: {
+      enabled: true,
+      requireLocalEmailVerified: true,
+      trustedProviders: ["google"],
+      allowDifferentEmails: false,
     },
   },
 
   emailAndPassword: {
     enabled: true,
+    requireEmailVerification,
     minPasswordLength: 8,
+    maxPasswordLength: 100,
+    revokeSessionsOnPasswordReset: true,
     password: {
       hash: hashPassword,
       verify: verifyPassword,
@@ -62,8 +101,12 @@ export const auth = betterAuth({
     },
   },
 
+  verification: {
+    storeInDatabase: true,
+  },
+
   emailVerification: {
-    sendOnSignUp: true,
+    sendOnSignUp: requireEmailVerification,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
       await sendVerificationEmail({
@@ -73,6 +116,10 @@ export const auth = betterAuth({
       });
     },
   },
+
+  ...(googleClientId && googleClientSecret
+    ? { socialProviders: { google: { clientId: googleClientId, clientSecret: googleClientSecret } } }
+    : {}),
 
   plugins: [
     username({

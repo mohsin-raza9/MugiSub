@@ -1,0 +1,10 @@
+# Release blocker fixes
+
+- Added only the three nullable Better Auth Account fields and migration `20261221110000_auth_account_optional_fields`. The migration has **not** been applied to any database. Generate the client and apply the migration through the normal release workflow before running the updated application against an existing database.
+- Media replacement now retires the expected old Neon asset and queues cleanup inside the transaction that attaches the verified new asset. Failed uploads and failed attachment transactions preserve the old media.
+- Admin controls send small authenticated JSON requests to `/api/admin/media/direct` to start and complete uploads. Browser file bytes go to a one-hour presigned Neon PUT URL. The existing limits, including 1 GiB trailers, remain supported without routing the file body through Vercel.
+- Completion copies the browser-writable staging object to a separately reserved destination and validates its actual size, MIME type and file signature before publication. Trailer validation reads only the signature prefix; subtitle/image reads remain bounded by their configured limits. This prevents replay of an upload URL from overwriting attached media.
+- Staging uploads remain pending intents until their two-hour expiry and are reconciled by the existing cleanup worker. Failed destination copies/attachments also retain pending intents for cleanup. No storage bucket settings were changed.
+- Season groups now include a separate standalone-episode list; the title page renders every returned subtitle variant.
+
+Before release, use an isolated staging database and storage branch to apply the migration, verify admin login, and upload/replace a representative large trailer. Confirm the bucket permits browser PUTs with the Content-Type header from the app origin, the storage credential permits server-side copy/read/write/delete, and scheduled cleanup removes expired staging objects while retaining published copies. No live provider or database checks were performed as part of these fixes.

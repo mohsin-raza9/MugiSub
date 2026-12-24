@@ -3,8 +3,10 @@
 import React, { useState, Suspense } from 'react';
 import { authClient } from "@/lib/auth-client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, RefreshCw, CheckCircle2, AlertCircle, KeyRound } from "lucide-react";
+import { ArrowRight, RefreshCw, CheckCircle2, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { resetPasswordSchema, sanitizeInput } from "@/lib/validation";
+import AuthPageLayout from '@/components/AuthPageLayout';
+import Link from 'next/link';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -17,6 +19,8 @@ function ResetPasswordForm() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const getPasswordStrength = (pwd: string) => {
     let score = 0;
@@ -75,9 +79,6 @@ function ResetPasswordForm() {
         }
       } else {
         setSuccess(true);
-        setTimeout(() => {
-          router.push("/auth");
-        }, 3000);
       }
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred. Please try again.");
@@ -88,58 +89,65 @@ function ResetPasswordForm() {
 
   if (success) {
     return (
-      <div className="w-full max-w-[400px] bg-[#bdbfc3] rounded-md shadow-xl border border-[#999] p-6 text-center flex flex-col items-center gap-3">
-        <CheckCircle2 size={40} className="text-emerald-700" />
-        <h2 className="text-[18px] font-bold text-black">Password Reset Successful!</h2>
-        <p className="text-[13px] text-black">
+      <AuthPageLayout>
+        <div className="mugi-auth-result">
+        <CheckCircle2 size={36} className="mugi-auth-status-icon is-success" />
+        <h1>Password reset complete</h1>
+        <p>
           Your password has been updated. All other active sessions have been logged out for your security.
         </p>
-        <p className="text-[12px] text-slate-600">Redirecting to login page in 3 seconds...</p>
-      </div>
+        <Link href="/auth" className="mugi-auth-primary">Return to sign in</Link>
+        </div>
+      </AuthPageLayout>
     );
   }
 
   if (!token) {
     return (
-      <div className="w-full max-w-[400px] bg-[#bdbfc3] rounded-md shadow-xl border border-[#999] p-6 text-center flex flex-col items-center gap-3">
-        <AlertCircle size={36} className="text-red-700" />
-        <h2 className="text-[18px] font-bold text-black">Invalid Reset Link</h2>
-        <p className="text-[13px] text-black">
+      <AuthPageLayout>
+        <div className="mugi-auth-result">
+        <AlertCircle size={36} className="mugi-auth-status-icon is-error" />
+        <h1>Reset link unavailable</h1>
+        <p>
           This password reset link is missing or invalid. Please request a new one.
         </p>
-        <button
-          onClick={() => router.push("/auth")}
-          className="mt-2 bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-2 px-6 font-bold text-[13px] transition-colors border border-[#2b2f3d]"
-        >
-          Back to Login
-        </button>
-      </div>
+        <Link href="/auth" className="mugi-auth-primary">Back to sign in</Link>
+        </div>
+      </AuthPageLayout>
     );
   }
 
   return (
-    <div className="w-full max-w-[400px] bg-[#bdbfc3] rounded-md shadow-xl overflow-hidden border border-[#999]">
-      <div className="bg-[#2b2f3d] text-white p-3 font-bold uppercase text-[14px] flex items-center gap-2">
-        <KeyRound size={16} />
-        <span>Reset Your Password</span>
+    <div className="mugi-auth-reset-form-wrap">
+      <div className="mugi-auth-heading">
+        <p className="mugi-auth-eyebrow">ACCOUNT SECURITY</p>
+        <h1>Choose a new password.</h1>
+        <p>Use a strong password you haven’t used before.</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col p-5 gap-3">
-        <p className="text-[11px] text-slate-700 font-medium leading-relaxed">
+      <form onSubmit={handleSubmit} className="mugi-auth-form flex flex-col gap-3">
+        <p className="mugi-auth-help">
           Choose a strong new password. It must be at least 8 characters and contain uppercase, lowercase, numbers, and special characters.
         </p>
 
         <div className="flex flex-col gap-2.5">
           <div>
-            <label className="text-[11px] font-bold text-black block mb-0.5">New Password</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
-            />
+            <label htmlFor="reset-password" className="text-[11px] font-bold text-black block mb-0.5">New Password</label>
+            <div className="mugi-password-field">
+              <input
+                id="reset-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
+              />
+              <button type="button" className="mugi-password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide new password' : 'Show new password'} aria-pressed={showPassword}>
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
             {fieldErrors.password && (
               <span className="text-[10px] text-red-700 font-bold">{fieldErrors.password}</span>
             )}
@@ -160,15 +168,22 @@ function ResetPasswordForm() {
           </div>
 
           <div>
-            <label className="text-[11px] font-bold text-black block mb-0.5">Confirm New Password</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
-            />
+            <label htmlFor="reset-password-confirm" className="text-[11px] font-bold text-black block mb-0.5">Confirm New Password</label>
+            <div className="mugi-password-field">
+              <input
+                id="reset-password-confirm"
+                type={showConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="••••••••"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
+              />
+              <button type="button" className="mugi-password-toggle" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirmPassword}>
+                {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
             {fieldErrors.confirmPassword && (
               <span className="text-[10px] text-red-700 font-bold">{fieldErrors.confirmPassword}</span>
             )}
@@ -184,7 +199,7 @@ function ResetPasswordForm() {
         </div>
 
         {error && (
-          <div className="text-red-700 text-[11px] font-bold bg-red-100 p-2 border border-red-300 flex items-start gap-1.5">
+          <div role="alert" className="text-red-700 text-[11px] font-bold bg-red-100 p-2 border border-red-300 flex items-start gap-1.5">
             <AlertCircle size={14} className="shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
@@ -194,14 +209,14 @@ function ResetPasswordForm() {
           <button
             type="button"
             onClick={() => router.push("/auth")}
-            className="flex-1 bg-transparent hover:bg-black/10 text-black py-2 px-3 font-bold text-[12px] transition-colors border border-black/30"
+            className="mugi-auth-secondary flex-1"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={loading || (!!confirmPassword && password !== confirmPassword)}
-            className="flex-1 bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-2 px-4 flex items-center justify-center gap-2 transition-colors border border-[#2b2f3d] disabled:opacity-50 font-bold"
+            className="mugi-auth-primary flex-1"
           >
             {loading ? (
               <RefreshCw size={14} className="animate-spin" />
@@ -218,15 +233,15 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-screen bg-[#cfd1d4] flex items-center justify-center p-4">
-      <Suspense fallback={
-        <div className="flex items-center gap-2 text-slate-700 font-semibold">
+    <Suspense fallback={
+      <AuthPageLayout>
+        <div className="mugi-auth-result">
           <RefreshCw size={16} className="animate-spin" />
-          Loading...
+          Loading reset form…
         </div>
-      }>
-        <ResetPasswordForm />
-      </Suspense>
-    </div>
+      </AuthPageLayout>
+    }>
+      <ResetPasswordForm />
+    </Suspense>
   );
 }

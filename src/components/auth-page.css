@@ -1,0 +1,161 @@
+.mugi-auth {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: #F7F3EB;
+  color: #2B223A;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.mugi-auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 480px);
+  width: min(100%, 1080px);
+  min-height: min(680px, calc(100vh - 3rem));
+  overflow: hidden;
+  border: 1px solid #E6DDD2;
+  border-radius: 24px;
+  background: #FFFDF9;
+  box-shadow: 0 24px 70px #2b223a18;
+}
+
+.mugi-auth-story {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  padding: clamp(2rem, 6vw, 5rem);
+  background: radial-gradient(ellipse at 87% 82%, #5c4d68 0, transparent 44%), #2B223A;
+  color: #FFFDF9;
+}
+
+.mugi-auth-story::after {
+  position: absolute;
+  right: -7rem;
+  bottom: -10rem;
+  width: 28rem;
+  height: 28rem;
+  border: 1px solid #fffdf91f;
+  border-radius: 50%;
+  content: "";
+  box-shadow: 0 0 0 2.5rem #fffdf908, 0 0 0 5rem #fffdf906;
+  pointer-events: none;
+}
+
+.mugi-auth-story h2,
+.mugi-auth h1 {
+  margin: 0;
+  font-family: Newsreader, Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.08;
+}
+
+.mugi-auth-story h2 { max-width: 10ch; font-size: clamp(2.7rem, 5.5vw, 5rem); }
+.mugi-auth-story > p:not(.mugi-auth-eyebrow) { max-width: 34rem; margin: 1.25rem 0 0; color: #f7f3ebc7; font-size: 1rem; line-height: 1.7; }
+.mugi-auth-eyebrow { margin: 0 0 1rem; color: #FF9189; font-size: .68rem; font-weight: 700; letter-spacing: .2em; }
+.mugi-auth-story-mark { margin-top: 3rem; color: #FF665B; font-family: Newsreader, Georgia, serif; font-size: 2.7rem; opacity: .9; }
+
+.mugi-auth-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+  background: #FFFDF9;
+}
+
+.mugi-auth-brand { margin-bottom: 2.25rem; }
+.mugi-auth-brand img { display: block; width: auto; height: 42px; }
+.mugi-auth-heading { margin-bottom: 1.75rem; }
+.mugi-auth-heading .mugi-auth-eyebrow { margin-bottom: .55rem; color: #a84b50; }
+.mugi-auth h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.mugi-auth-heading > p:last-child { margin: .65rem 0 0; color: #766B7C; font-size: .94rem; line-height: 1.55; }
+.mugi-auth form { width: 100%; }
+.mugi-auth-tabs { gap: .5rem; margin-bottom: 1.25rem; border: 0!important; }
+.mugi-auth-tabs button { min-height: 42px; border: 1px solid #E6DDD2; border-radius: 999px; background: transparent; color: #554A5E; font-size: .88rem; }
+.mugi-auth-tabs button:focus-visible { outline: 3px solid #FF665B; outline-offset: 2px; }
+.mugi-auth-tabs button[class*="bg-[#bdbfc3"] { border-color: #2B223A; background: #2B223A; color: #FFFDF9; }
+.mugi-auth-tabs button[class*="bg-[#800"] { background: #FFFDF9; color: #554A5E; }
+.mugi-auth form > div:nth-child(2) { gap: 1rem; padding: 0; }
+.mugi-auth form > div:nth-child(2) > div:first-child { gap: 1rem; }
+.mugi-auth label { display: block; margin: 0 0 .4rem; color: #2B223A; font-size: .82rem; font-weight: 600; }
+.mugi-auth input:not([type="checkbox"]) { width: 100%; min-height: 48px; border: 1px solid #E6DDD2!important; border-radius: 12px!important; padding: .7rem .9rem; background: #FFFDF9!important; color: #2B223A!important; font: inherit; font-size: .9rem; outline: 0; transition: border-color .16s ease, box-shadow .16s ease; }
+.mugi-auth input:not([type="checkbox"]):focus { border-color: #2B223A!important; box-shadow: 0 0 0 3px #2b223a17; }
+.mugi-auth input::placeholder { color: #958b99; }
+.mugi-auth input[type="checkbox"] { accent-color: #2B223A; }
+.mugi-auth form > div:nth-child(2) > div:first-child > div { margin-bottom: .15rem; }
+.mugi-auth a { color: #6e4a67; }
+.mugi-auth a:hover { color: #c44549; }
+.mugi-auth button { font-family: inherit; cursor: pointer; }
+.mugi-auth button[type="submit"], .mugi-auth-primary { display: flex; min-height: 48px; align-items: center; justify-content: center; gap: .55rem; border: 1px solid #FF665B!important; border-radius: 12px!important; background: #FF665B!important; color: #25202D!important; font-size: .92rem; font-weight: 700; transition: transform .16s ease, background .16s ease, box-shadow .16s ease; }
+.mugi-auth button[type="submit"]:hover:not(:disabled), .mugi-auth-primary:hover:not(:disabled) { transform: translateY(-1px); background: #ff796f!important; box-shadow: 0 7px 18px #ff665b35; }
+.mugi-auth button:disabled { cursor: wait; opacity: .62; }
+.mugi-auth [class*="bg-red-100"], .mugi-auth-message.is-error { border: 1px solid #efb5ae; border-radius: 10px; background: #fff0ed; color: #872f35; padding: .75rem; font-size: .8rem; }
+.mugi-auth [class*="bg-green-100"], .mugi-auth-message.is-success { border: 1px solid #bad7c5; border-radius: 10px; background: #eff8f1; color: #285d3d; padding: .75rem; font-size: .8rem; }
+.mugi-auth-message { width: 100%; margin: 1rem 0; font-weight: 600; line-height: 1.5; }
+.mugi-auth-verification-card { width: min(100%, 520px); min-height: 0; align-items: center; text-align: center; border: 1px solid #E6DDD2; border-radius: 22px; box-shadow: 0 24px 70px #2b223a18; }
+.mugi-auth-verification-card .mugi-auth-brand { align-self: flex-start; }
+.mugi-auth-icon { display: grid; width: 54px; height: 54px; place-items: center; margin-bottom: 1.1rem; border-radius: 50%; background: #fff0ed; color: #d94d4b; }
+.mugi-auth-muted { max-width: 38ch; color: #766B7C; line-height: 1.6; }
+.mugi-auth-actions { display: flex; width: 100%; flex-wrap: wrap; justify-content: center; gap: .7rem; margin-top: 1.25rem; }
+.mugi-auth-secondary { min-height: 48px; border: 1px solid #E6DDD2; border-radius: 12px; padding: .7rem 1rem; background: #FFFDF9; color: #2B223A; font-size: .88rem; font-weight: 600; }
+.mugi-auth-secondary:hover { border-color: #2B223A; background: #F7F3EB; }
+.mugi-auth-back { width:100%; margin-top:.7rem; }
+.mugi-auth-google-wrap { margin:0 0 1.25rem; }
+.mugi-auth-google { display:flex; width:100%; min-height:46px; align-items:center; justify-content:center; gap:.65rem; border:1px solid #d9d0c7; border-radius:12px; background:#fff; color:#2B223A; font-size:.88rem; font-weight:600; transition:background .16s ease,border-color .16s ease,transform .16s ease; }
+.mugi-auth-google:hover:not(:disabled) { transform:translateY(-1px); border-color:#2B223A; background:#faf7f1; }
+.mugi-auth-google:disabled { cursor:not-allowed; opacity:.65; }
+.mugi-auth-provider-note { margin:.5rem 0 0; color:#766B7C; font-size:.72rem; line-height:1.45; }
+.mugi-auth-or { display:flex; align-items:center; gap:.8rem; margin-top:1.1rem; color:#8f8491; font-size:.72rem; }
+.mugi-auth-or::before,.mugi-auth-or::after { height:1px; flex:1; background:#E6DDD2; content:""; }
+.mugi-password-field { position:relative; }
+.mugi-password-field input { padding-right:3.2rem!important; }
+.mugi-password-toggle { position:absolute; top:50%; right:.35rem; display:grid; width:38px; height:38px; place-items:center; transform:translateY(-50%); border:0; border-radius:9px; background:transparent; color:#655a6d; }
+.mugi-password-toggle:hover { background:#F7F3EB; color:#2B223A; }
+.mugi-password-toggle:focus-visible { outline:2px solid #FF665B; outline-offset:1px; }
+.mugi-auth-result { display:flex; flex-direction:column; align-items:center; gap:.85rem; text-align:center; }
+.mugi-auth-result h1 { margin:0; }
+.mugi-auth-result h2 { margin:0; color:#2B223A; font-family:Newsreader,Georgia,serif; font-size:1.3rem; }
+.mugi-auth-result p { margin:0; color:#766B7C; font-size:.9rem; line-height:1.6; }
+.mugi-auth-result .mugi-auth-primary { width:100%; margin-top:.45rem; text-decoration:none; }
+.mugi-auth-status-icon { color:#655a6d; }
+.mugi-auth-status-icon.is-success { color:#397e55; }
+.mugi-auth-status-icon.is-error { color:#bd4a4e; }
+.mugi-auth-reset-form-wrap { width:100%; }
+.mugi-auth-help { margin:0; color:#766B7C; font-size:.8rem; line-height:1.55; }
+.mugi-auth-reset-form-wrap .mugi-auth-form { display:flex; flex-direction:column; gap:1rem; }
+.mugi-auth-reset-form-wrap .mugi-auth-form > div { display:flex; flex-direction:column; gap:.55rem; }
+.mugi-auth-reset-form-wrap .mugi-auth-form button[type="submit"] { flex:1; }
+.mugi-auth-account-summary { border:1px solid #E6DDD2; border-radius:14px; padding:1rem; background:#F7F3EB; }
+.mugi-auth-account-status { display:flex; align-items:center; justify-content:space-between; margin-bottom:.9rem; color:#397e55; font-size:.78rem; font-weight:700; }
+.mugi-auth-account-summary dl { display:grid; gap:.7rem; margin:0; }
+.mugi-auth-account-summary dl > div { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; font-size:.82rem; }
+.mugi-auth-account-summary dt { color:#766B7C; }
+.mugi-auth-account-summary dd { min-width:0; margin:0; overflow-wrap:anywhere; color:#2B223A; font-weight:600; text-align:right; }
+.mugi-auth-role { display:inline-flex; border-radius:999px; padding:.2rem .55rem; background:#2B223A; color:#FFFDF9; font-size:.68rem; font-weight:700; }
+.mugi-auth-account-actions { display:flex; gap:.65rem; margin-top:1rem; }
+.mugi-auth-account-actions > * { flex:1; text-align:center; text-decoration:none; }
+.mugi-auth-account-actions button { font-size:.88rem; }
+.mugi-auth a:focus-visible, .mugi-auth button:focus-visible { outline:3px solid #FF665B; outline-offset:3px; }
+
+@media (max-width: 760px) {
+  .mugi-auth { align-items: start; padding: .75rem; }
+  .mugi-auth-layout { display: flex; min-height: 0; flex-direction: column; border-radius: 18px; }
+  .mugi-auth-story { min-height: 210px; padding: 1.5rem; }
+  .mugi-auth-story h2 { max-width: 14ch; font-size: clamp(2rem, 9vw, 3rem); }
+  .mugi-auth-story > p:not(.mugi-auth-eyebrow) { margin-top: .7rem; font-size: .88rem; }
+  .mugi-auth-story-mark { position: absolute; right: 1.5rem; bottom: .5rem; margin: 0; font-size: 2rem; }
+  .mugi-auth-card { padding: 1.5rem; }
+  .mugi-auth-brand { margin-bottom: 1.5rem; }
+  .mugi-auth-brand img { height: 36px; }
+  .mugi-auth-actions { flex-direction:column; }
+  .mugi-auth-actions > * { width:100%; }
+  .mugi-auth-account-actions { flex-direction:column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mugi-auth *, .mugi-auth *::before, .mugi-auth *::after { animation-duration: .01ms!important; transition-duration: .01ms!important; }
+}

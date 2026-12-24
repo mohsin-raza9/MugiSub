@@ -58,11 +58,10 @@ export async function saveSubtitle(request: Request, actorId: string, id?: strin
         data: { ...data, ...owner, uploadedById: file ? actorId : undefined },
       });
     }
-    if (!data.fileUrl) throw new CatalogueError("A subtitle file is required");
     return tx.subtitle.create({
       data: {
         ...data, ...owner,
-        fileUrl: data.fileUrl,
+        fileUrl: data.fileUrl ?? null,
         language: data.language ?? "en",
         languageName: data.languageName ?? data.language ?? "English",
         uploadedById: actorId,

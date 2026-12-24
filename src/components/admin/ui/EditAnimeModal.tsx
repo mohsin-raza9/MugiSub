@@ -12,6 +12,7 @@ interface AnimeFormData {
   status: string;
   imageUrl: string | null;
   imagePublicId: string | null;
+  imageAssetId: string | null;
   episodesCount: string;
   releaseDate: string;
   ratingCount: string;
@@ -37,6 +38,7 @@ export default function EditAnimeModal({ isOpen, animeId, onClose, onSaved }: Ed
     status: 'Upcoming',
     imageUrl: null,
     imagePublicId: null,
+    imageAssetId: null,
     episodesCount: '',
     releaseDate: '',
     ratingCount: '0',
@@ -70,6 +72,7 @@ export default function EditAnimeModal({ isOpen, animeId, onClose, onSaved }: Ed
           status: data.status || 'Upcoming',
           imageUrl: data.image || null,
           imagePublicId: null,
+          imageAssetId: data.mediaAssets?.find((asset: { provider: string }) => asset.provider === 'NEON')?.id || null,
           episodesCount: data.episodesCount != null ? String(data.episodesCount) : '',
           releaseDate: data.releaseDate ? new Date(data.releaseDate).toISOString().split('T')[0] : '',
           ratingCount: String(data.ratingCount ?? 0),
@@ -108,7 +111,7 @@ export default function EditAnimeModal({ isOpen, animeId, onClose, onSaved }: Ed
           description: formData.description,
           type: formData.type,
           status: formData.status,
-          imageUrl: formData.imageUrl,
+          imageUrl: formData.imageUrl?.startsWith('/api/media?') ? undefined : formData.imageUrl,
           episodesCount: formData.episodesCount ? Number(formData.episodesCount) : null,
           releaseDate: formData.releaseDate || null,
           ratingCount: Number(formData.ratingCount),
@@ -143,6 +146,7 @@ export default function EditAnimeModal({ isOpen, animeId, onClose, onSaved }: Ed
       status: 'Upcoming',
       imageUrl: null,
       imagePublicId: null,
+      imageAssetId: null,
       episodesCount: '',
       releaseDate: '',
       ratingCount: '0',
@@ -266,12 +270,13 @@ export default function EditAnimeModal({ isOpen, animeId, onClose, onSaved }: Ed
               {/* Poster */}
               <div className="space-y-2 bg-[#caccce] p-3 border border-[#9fa2a8]">
                 <span className="text-[10px] font-black tracking-wider text-[#2a3243] block border-b border-[#9fa2a8] pb-1 mb-2">POSTER IMAGE</span>
-                <ImageUpload
+                <ImageUpload ownerId={animeId ?? undefined}
                   folderName={folderName}
                   currentUrl={formData.imageUrl}
                   currentPublicId={formData.imagePublicId}
-                  onUpload={(url, id) => handleChange('imageUrl', url)}
-                  onRemove={() => handleChange('imageUrl', null)}
+                  currentAssetId={formData.imageAssetId}
+                  onUpload={(url, id, asset) => { handleChange('imageUrl', url); handleChange('imageAssetId', asset?.assetId ?? null); }}
+                  onRemove={() => { handleChange('imageUrl', null); handleChange('imageAssetId', null); }}
                 />
               </div>
 

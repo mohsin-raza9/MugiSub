@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import React from "react";
+import { randomUUID } from "node:crypto";
 import { VerificationEmail } from "@/emails/VerificationEmail";
 import { ResetPasswordEmail } from "@/emails/ResetPasswordEmail";
 import { SecurityAlertEmail } from "@/emails/SecurityAlertEmail";
@@ -30,17 +31,10 @@ export async function sendVerificationEmail({
       ? url.replace(/https?:\/\/localhost:\d+/, appUrl)
       : url;
 
-  if (!resend) {
-    console.log("==================================================");
-    console.log(`[EMAIL DISPATCH - DEV FALLBACK] To: ${email}`);
-    console.log(`[ACTION: EMAIL VERIFICATION]`);
-    console.log(`[LINK]: ${secureUrl}`);
-    console.log("==================================================");
-    return;
-  }
+  if (!resend) throw new Error("Verification email service is not configured");
 
   try {
-    await resend.emails.send({
+    const { error } = await resend.emails.send({
       from: fromEmail,
       to: email,
       subject: "Verify your email address - MugiSub",
@@ -51,9 +45,10 @@ export async function sendVerificationEmail({
         companyLogoUrl: `${appUrl}/logo-small.png`,
       }),
     });
-  } catch (error) {
-    console.error("[Email Error] Failed to send verification email:", error);
-    console.log(`[FALLBACK VERIFICATION LINK for ${email}]: ${secureUrl}`);
+    if (error) throw new Error("Verification email delivery failed");
+  } catch {
+    console.error(`Verification email delivery failed; correlation ID: ${randomUUID()}`);
+    throw new Error("Verification email delivery failed");
   }
 }
 
@@ -73,11 +68,7 @@ export async function sendPasswordResetEmail({
       : url;
 
   if (!resend) {
-    console.log("==================================================");
-    console.log(`[EMAIL DISPATCH - DEV FALLBACK] To: ${email}`);
-    console.log(`[ACTION: PASSWORD RESET]`);
-    console.log(`[LINK]: ${secureUrl}`);
-    console.log("==================================================");
+    console.warn(`Password reset email not sent; correlation ID: ${randomUUID()}`);
     return;
   }
 
@@ -92,9 +83,8 @@ export async function sendPasswordResetEmail({
         companyName: "MugiSub",
       }),
     });
-  } catch (error) {
-    console.error("[Email Error] Failed to send password reset email:", error);
-    console.log(`[FALLBACK RESET LINK for ${email}]: ${secureUrl}`);
+  } catch {
+    console.error(`Password reset email delivery failed; correlation ID: ${randomUUID()}`);
   }
 }
 
@@ -108,10 +98,7 @@ export async function sendSecurityAlertEmail({
   actionDescription: string;
 }): Promise<void> {
   if (!resend) {
-    console.log("==================================================");
-    console.log(`[SECURITY ALERT - DEV FALLBACK] To: ${email}`);
-    console.log(`[ALERT]: ${actionDescription}`);
-    console.log("==================================================");
+    console.warn(`Security alert email not sent; correlation ID: ${randomUUID()}`);
     return;
   }
 
@@ -127,7 +114,7 @@ export async function sendSecurityAlertEmail({
         companyName: "MugiSub",
       }),
     });
-  } catch (error) {
-    console.error("[Email Error] Failed to send security alert email:", error);
+  } catch {
+    console.error(`Security alert email delivery failed; correlation ID: ${randomUUID()}`);
   }
 }

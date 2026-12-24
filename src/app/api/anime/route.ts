@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { publicAnimeWhere } from '@/lib/public-catalogue';
+import { publicAnimeWhere, validPublicId } from '@/lib/public-catalogue';
+import { publicTitleMediaUrl } from '@/lib/media-delivery';
 
 const select = {
   id: true,
@@ -13,6 +14,7 @@ const select = {
   category: true,
   releaseDate: true,
   image: true,
+  mediaAssets: { where: { retiredAt: null, kind: { in: ['POSTER', 'BANNER', 'THUMBNAIL', 'TRAILER'] } }, select: { kind: true, slot: true }, orderBy: { slot: 'asc' } },
   episodesCount: true,
   ratingCount: true,
   viewsCount: true,
@@ -22,6 +24,19 @@ const select = {
   updatedAt: true,
   tags: { select: { tag: { select: { id: true, name: true } } } },
 } satisfies Prisma.AnimeSelect;
+
+function publicMedia<T extends { id: string; image?: string | null; mediaAssets?: { kind: string; slot: number }[] }>(anime: T) {
+  const { mediaAssets, ...base } = anime;
+  if (!mediaAssets?.length) return base;
+  const urls = (kind: 'POSTER' | 'BANNER' | 'THUMBNAIL' | 'TRAILER') =>
+    mediaAssets.filter((asset) => asset.kind === kind).map((asset) => publicTitleMediaUrl(anime.id, kind, asset.slot));
+  return {
+    ...base,
+    image: mediaAssets.some((asset) => asset.kind === 'POSTER' && asset.slot === 0)
+      ? publicTitleMediaUrl(anime.id, 'POSTER') : anime.image,
+    media: { posters: urls('POSTER'), banners: urls('BANNER'), thumbnails: urls('THUMBNAIL'), trailers: urls('TRAILER') },
+  };
+}
 
 const feeds: Record<string, { where?: Prisma.AnimeWhereInput; orderBy: Prisma.AnimeOrderByWithRelationInput }> = {
   'current-popular': { where: { status: 'Airing' }, orderBy: { popularityScore: 'desc' } },
@@ -38,11 +53,11 @@ export async function GET(req: Request) {
 
   try {
     if (id !== null) {
-      if (!id) return NextResponse.json({ error: 'id is required' }, { ...init, status: 400 });
+      if (!validPublicId(id)) return NextResponse.json({ error: 'Invalid id' }, { ...init, status: 400 });
 
       const anime = await prisma.anime.findUnique({ where: { id, ...publicAnimeWhere }, select });
       if (!anime) return NextResponse.json({ error: 'Anime not found' }, { ...init, status: 404 });
-      return NextResponse.json(anime, init);
+      return NextResponse.json(publicMedia(anime), init);
     }
 
     if (category !== null && !Object.hasOwn(feeds, category)) {
@@ -57,8 +72,8 @@ export async function GET(req: Request) {
 
     // Preserve the existing home column component's expected response shape.
     return NextResponse.json(category ? {
-      data: anime.map((item) => ({ ...item, titleRomaji: item.title, airDate: item.releaseDate })),
-    } : anime, init);
+      data: anime.map((item) => ({ ...publicMedia(item), titleRomaji: item.title, airDate: item.releaseDate })),
+    } : anime.map(publicMedia), init);
   } catch (error) {
     console.error('Failed to read public catalogue:', error);
     return NextResponse.json({ error: 'Internal server error' }, { ...init, status: 500 });

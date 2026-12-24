@@ -39,7 +39,7 @@ jobs:
           import re
           import subprocess
           import sys
-          from urllib.parse import unquote, urlsplit
+          from urllib.parse import parse_qsl, unquote, urlsplit
 
           expected = {
               "20260702105606_init": "a75218ed0abe43aa2b60dece103a30727a0eba5db8dd83d89027700f20b29be3",
@@ -69,11 +69,17 @@ jobs:
               fail("testing database secret is missing or empty")
           try:
               target = urlsplit(url)
+              parameters = parse_qsl(target.query, keep_blank_values=True, strict_parsing=True)
+              query_valid = (
+                  len(parameters) == len({key for key, _ in parameters})
+                  and all(key == "sslmode" and value == "require" for key, value in parameters)
+              )
               valid = (
                   target.scheme in ("postgresql", "postgres")
                   and target.hostname == "ep-proud-paper-aodxvtqf.c-2.ap-southeast-1.aws.neon.tech"
                   and (target.port or 5432) == 5432
                   and unquote(target.path) == "/neondb"
+                  and query_valid
               )
           except ValueError:
               valid = False

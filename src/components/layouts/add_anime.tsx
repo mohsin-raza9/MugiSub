@@ -3,8 +3,12 @@
 import React, { useState } from 'react';
 import { PlusCircle, Film, MonitorPlay, FilePlay, X, ChevronRight, CheckCircle2 } from "lucide-react";
 import ImageUpload from '../admin/uploads/ImageUpload';
+import BannerUpload from '../admin/uploads/BannerUpload';
+import TrailerUpload from '../admin/uploads/TrailerUpload';
+import ThumbnailUpload from '../admin/uploads/ThumbnailUpload';
 import SubtitleUpload from '../admin/uploads/SubtitleUpload';
-import { deleteFromCloudinary } from '@/utils/upload';
+import { uploadAdminMedia } from '@/utils/admin-media-upload';
+import { cleanupAdminMediaReference } from '@/utils/admin-media-cleanup';
 
 export interface WizardPayload {
   type: 'movie' | 'season' | 'drama';
@@ -15,13 +19,20 @@ export interface WizardPayload {
   releaseDate: string;
   imageUrl: string | null;
   imagePublicId: string | null;
+  imageAssetId: string | null;
+  thumbnailUrl: string | null;
   bannerUrl: string | null;
+  thumbnailPublicId: string | null;
   bannerPublicId: string | null;
+  thumbnailAssetId: string | null;
+  bannerAssetId: string | null;
   trailerUrl: string | null;
   trailerPublicId: string | null;
+  trailerAssetId: string | null;
   // Movie Subtitle
   movieSubtitleUrl: string | null;
   movieSubtitlePublicId: string | null;
+  movieSubtitleAssetId: string | null;
   movieSubtitleLanguage: string;
   movieSubtitleLanguageName: string;
   movieSubtitleFormat: string;
@@ -37,6 +48,7 @@ export interface WizardPayload {
   episodeAirDate: string;
   episodeSubtitleUrl: string | null;
   episodeSubtitlePublicId: string | null;
+  episodeSubtitleAssetId: string | null;
   episodeSubtitleLanguage: string;
   episodeSubtitleLanguageName: string;
   episodeSubtitleFormat: string;
@@ -49,21 +61,24 @@ const AddAnime = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [step, setStep] = useState<WizardStep>('CHOOSE_TYPE');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [movieSubtitleFile, setMovieSubtitleFile] = useState<File | null>(null);
+  const [episodeSubtitleFile, setEpisodeSubtitleFile] = useState<File | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [payload, setPayload] = useState<WizardPayload>({
     type: 'movie',
     title: '', description: '', status: 'Upcoming', releaseDate: '',
-    imageUrl: null, imagePublicId: null, bannerUrl: null, bannerPublicId: null,
-    trailerUrl: null, trailerPublicId: null,
-    movieSubtitleUrl: null, movieSubtitlePublicId: null,
+    imageUrl: null, imagePublicId: null, imageAssetId: null, thumbnailUrl: null, thumbnailPublicId: null, thumbnailAssetId: null, bannerUrl: null, bannerPublicId: null, bannerAssetId: null,
+    trailerUrl: null, trailerPublicId: null, trailerAssetId: null,
+    movieSubtitleUrl: null, movieSubtitlePublicId: null, movieSubtitleAssetId: null,
     movieSubtitleLanguage: 'en',
     movieSubtitleLanguageName: 'English',
     movieSubtitleFormat: 'SRT',
     movieSubtitleIsVerified: false,
     seasonNumber: '1', seasonTitle: '', seasonDescription: '',
     episodeNumber: '1', episodeTitle: '', episodeDescription: '', episodeAirDate: '',
-    episodeSubtitleUrl: null, episodeSubtitlePublicId: null,
+    episodeSubtitleUrl: null, episodeSubtitlePublicId: null, episodeSubtitleAssetId: null,
     episodeSubtitleLanguage: 'en',
     episodeSubtitleLanguageName: 'English',
     episodeSubtitleFormat: 'SRT',
@@ -80,9 +95,22 @@ const AddAnime = () => {
     setStep('ANIME_INFO');
   };
 
+  const createDraft = async () => {
+    if (draftId || !payload.title.trim()) return;
+    setIsSubmitting(true);
+    try {
+      const type = payload.type === 'movie' ? 'Movie' : payload.type === 'season' ? 'TV' : 'Drama';
+      const response = await fetch('/api/admin/anime/draft', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: payload.title, type }) });
+      if (!response.ok) throw new Error('Could not create draft title');
+      const result = await response.json();
+      setDraftId(result.id);
+    } catch (error) { setErrorMsg(error instanceof Error ? error.message : 'Draft creation failed'); }
+    finally { setIsSubmitting(false); }
+  };
   const nextFromAnimeInfo = () => {
-    if (!payload.title.trim() || !payload.imageUrl) {
-      setErrorMsg('Title and Poster Image are required.');
+    if (!draftId || !payload.title.trim() || !payload.imageUrl) {
+      setErrorMsg('Create a draft title and upload its poster first.');
       return;
     }
     if (payload.type === 'movie') setStep('MOVIE_SUBTITLE');
@@ -107,9 +135,10 @@ const AddAnime = () => {
     setErrorMsg('');
 
     try {
-      // 1. Create Anime
-      const animeRes = await fetch('/api/admin/anime', {
-        method: 'POST',
+      if (!draftId) throw new Error('Create a draft title first');
+      // Finalize the same unpublished Anime that owns the media.
+      const animeRes = await fetch('/api/admin/anime/' + encodeURIComponent(draftId), {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: payload.type,
@@ -117,10 +146,7 @@ const AddAnime = () => {
           description: payload.description,
           status: payload.status,
           releaseDate: payload.releaseDate,
-          imageUrl: payload.imageUrl,
-          bannerUrl: payload.bannerUrl,
-          trailerUrl: payload.trailerUrl,
-          subtitleUrl: payload.type === 'movie' ? payload.movieSubtitleUrl : undefined,
+
           subtitleLanguage: payload.movieSubtitleLanguage,
           subtitleLanguageName: payload.movieSubtitleLanguageName,
           subtitleFormat: payload.movieSubtitleFormat,
@@ -134,6 +160,15 @@ const AddAnime = () => {
       }
 
       const { anime } = await animeRes.json();
+      if (payload.type === 'movie' && movieSubtitleFile) {
+        const created = await fetch('/api/admin/subtitle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ animeId: anime.id, language: payload.movieSubtitleLanguage,
+            languageName: payload.movieSubtitleLanguageName, format: payload.movieSubtitleFormat }) });
+        if (!created.ok) throw new Error('Could not create movie subtitle record');
+        const result = await created.json();
+        const uploadedSubtitle = await uploadAdminMedia(movieSubtitleFile, 'subtitles', result.subtitle.id);
+        updatePayload({ movieSubtitleUrl: uploadedSubtitle.url, movieSubtitleAssetId: uploadedSubtitle.id });
+      }
       let seasonId = null;
 
       // 2. Create Season if applicable
@@ -168,7 +203,7 @@ const AddAnime = () => {
             title: payload.episodeTitle,
             description: payload.episodeDescription,
             airDate: payload.episodeAirDate,
-            subtitleUrl: payload.episodeSubtitleUrl,
+            subtitleUrl: undefined,
             subtitleLanguage: payload.episodeSubtitleLanguage,
             subtitleLanguageName: payload.episodeSubtitleLanguageName,
             subtitleFormat: payload.episodeSubtitleFormat,
@@ -178,6 +213,16 @@ const AddAnime = () => {
         if (!episodeRes.ok) {
           const err = await episodeRes.json();
           throw new Error(err.error || 'Failed to create episode');
+        }
+        if (episodeSubtitleFile) {
+          const { episode } = await episodeRes.json();
+          const created = await fetch('/api/admin/subtitle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ animeId: anime.id, episodeId: episode.id, language: payload.episodeSubtitleLanguage,
+              languageName: payload.episodeSubtitleLanguageName, format: payload.episodeSubtitleFormat }) });
+          if (!created.ok) throw new Error('Could not create episode subtitle record');
+          const result = await created.json();
+          const uploadedSubtitle = await uploadAdminMedia(episodeSubtitleFile, 'subtitles', result.subtitle.id);
+          updatePayload({ episodeSubtitleUrl: uploadedSubtitle.url, episodeSubtitleAssetId: uploadedSubtitle.id });
         }
       }
 
@@ -198,13 +243,20 @@ const AddAnime = () => {
 
   const handleCancel = async () => {
     setIsSubmitting(true);
-    // Delete resources if uploaded
-    if (payload.imagePublicId) await deleteFromCloudinary(payload.imagePublicId);
-    if (payload.bannerPublicId) await deleteFromCloudinary(payload.bannerPublicId);
-    if (payload.trailerPublicId) await deleteFromCloudinary(payload.trailerPublicId);
-    if (payload.movieSubtitlePublicId) await deleteFromCloudinary(payload.movieSubtitlePublicId);
-    if (payload.episodeSubtitlePublicId) await deleteFromCloudinary(payload.episodeSubtitlePublicId);
-
+    try {
+      for (const reference of [
+        { url: payload.imageUrl, publicId: payload.imagePublicId, assetId: payload.imageAssetId },
+        { url: payload.bannerUrl, publicId: payload.bannerPublicId, assetId: payload.bannerAssetId },
+        { url: payload.thumbnailUrl, publicId: payload.thumbnailPublicId, assetId: payload.thumbnailAssetId },
+        { url: payload.trailerUrl, publicId: payload.trailerPublicId, assetId: payload.trailerAssetId },
+        { url: payload.movieSubtitleUrl, publicId: payload.movieSubtitlePublicId, assetId: payload.movieSubtitleAssetId },
+        { url: payload.episodeSubtitleUrl, publicId: payload.episodeSubtitlePublicId, assetId: payload.episodeSubtitleAssetId },
+      ]) await cleanupAdminMediaReference(reference);
+    } catch {
+      setErrorMsg('Media cleanup could not be queued. Retry before closing this draft.');
+      setIsSubmitting(false);
+      return;
+    }
     setIsSubmitting(false);
     setIsOpen(false);
     resetState();
@@ -212,20 +264,23 @@ const AddAnime = () => {
 
   const resetState = () => {
     setStep('CHOOSE_TYPE');
+    setDraftId(null);
+    setMovieSubtitleFile(null);
+    setEpisodeSubtitleFile(null);
     setErrorMsg('');
     setPayload({
       type: 'movie',
       title: '', description: '', status: 'Upcoming', releaseDate: '',
-      imageUrl: null, imagePublicId: null, bannerUrl: null, bannerPublicId: null,
-      trailerUrl: null, trailerPublicId: null,
-      movieSubtitleUrl: null, movieSubtitlePublicId: null,
+      imageUrl: null, imagePublicId: null, imageAssetId: null, thumbnailUrl: null, thumbnailPublicId: null, thumbnailAssetId: null, bannerUrl: null, bannerPublicId: null, bannerAssetId: null,
+      trailerUrl: null, trailerPublicId: null, trailerAssetId: null,
+      movieSubtitleUrl: null, movieSubtitlePublicId: null, movieSubtitleAssetId: null,
       movieSubtitleLanguage: 'en',
       movieSubtitleLanguageName: 'English',
       movieSubtitleFormat: 'SRT',
       movieSubtitleIsVerified: false,
       seasonNumber: '1', seasonTitle: '', seasonDescription: '',
       episodeNumber: '1', episodeTitle: '', episodeDescription: '', episodeAirDate: '',
-      episodeSubtitleUrl: null, episodeSubtitlePublicId: null,
+      episodeSubtitleUrl: null, episodeSubtitlePublicId: null, episodeSubtitleAssetId: null,
       episodeSubtitleLanguage: 'en',
       episodeSubtitleLanguageName: 'English',
       episodeSubtitleFormat: 'SRT',
@@ -358,8 +413,12 @@ const AddAnime = () => {
                     {!payload.title.trim() && (
                       <div className="text-[10px] text-red-600 font-bold mb-2">Enter Title to enable uploads.</div>
                     )}
+                    {!draftId && <button type="button" onClick={createDraft} disabled={isSubmitting || !payload.title.trim()} className="border p-1 text-xs">Create draft title to enable uploads</button>}
                     <div className={`grid grid-cols-1 gap-3 ${!payload.title.trim() ? 'opacity-50 pointer-events-none' : ''}`}>
-                      <ImageUpload folderName={folderName} currentUrl={payload.imageUrl} currentPublicId={payload.imagePublicId} onUpload={(url, id) => updatePayload({ imageUrl: url, imagePublicId: id })} onRemove={() => updatePayload({ imageUrl: null, imagePublicId: null })} />
+                      <ImageUpload ownerId={draftId ?? undefined} folderName={folderName} currentUrl={payload.imageUrl} currentPublicId={payload.imagePublicId} currentAssetId={payload.imageAssetId} onUpload={(url, id, asset) => updatePayload({ imageUrl: url, imagePublicId: id, imageAssetId: asset?.assetId ?? null })} onRemove={() => updatePayload({ imageUrl: null, imagePublicId: null, imageAssetId: null })} />
+                      <BannerUpload ownerId={draftId ?? undefined} currentUrl={payload.bannerUrl} currentPublicId={payload.bannerPublicId} currentAssetId={payload.bannerAssetId} onUpload={(url, id, asset) => updatePayload({ bannerUrl: url, bannerPublicId: id, bannerAssetId: asset?.assetId ?? null })} onRemove={() => updatePayload({ bannerUrl: null, bannerPublicId: null, bannerAssetId: null })} />
+                      <ThumbnailUpload ownerId={draftId ?? undefined} currentUrl={payload.thumbnailUrl} currentPublicId={payload.thumbnailPublicId} currentAssetId={payload.thumbnailAssetId} onUpload={(url, id, asset) => updatePayload({ thumbnailUrl: url, thumbnailPublicId: id, thumbnailAssetId: asset?.assetId ?? null })} onRemove={() => updatePayload({ thumbnailUrl: null, thumbnailPublicId: null, thumbnailAssetId: null })} />
+                      <TrailerUpload ownerId={draftId ?? undefined} currentUrl={payload.trailerUrl} currentPublicId={payload.trailerPublicId} currentAssetId={payload.trailerAssetId} onUpload={(url, id, asset) => updatePayload({ trailerUrl: url, trailerPublicId: id, trailerAssetId: asset?.assetId ?? null })} onRemove={() => updatePayload({ trailerUrl: null, trailerPublicId: null, trailerAssetId: null })} />
                     </div>
                   </div>
                 </div>
@@ -422,9 +481,9 @@ const AddAnime = () => {
 
                   <div className="space-y-2 bg-[#caccce] p-2 border border-[#9fa2a8]">
                     <span className="text-[10px] font-black tracking-wider text-[#2a3243] block border-b border-[#9fa2a8] pb-0.5 mb-1.5">EPISODE SUBTITLE</span>
-                    <SubtitleUpload folderName={folderName} currentUrl={payload.episodeSubtitleUrl} currentPublicId={payload.episodeSubtitlePublicId}
-                      onUpload={(url, id) => updatePayload({ episodeSubtitleUrl: url, episodeSubtitlePublicId: id })}
-                      onRemove={() => updatePayload({ episodeSubtitleUrl: null, episodeSubtitlePublicId: null })} />
+                    <SubtitleUpload onFileSelected={setEpisodeSubtitleFile} folderName={folderName} currentUrl={payload.episodeSubtitleUrl} currentPublicId={payload.episodeSubtitlePublicId} currentAssetId={payload.episodeSubtitleAssetId}
+                      onUpload={(url, id, asset) => updatePayload({ episodeSubtitleUrl: url, episodeSubtitlePublicId: id, episodeSubtitleAssetId: asset?.assetId ?? null })}
+                      onRemove={() => updatePayload({ episodeSubtitleUrl: null, episodeSubtitlePublicId: null, episodeSubtitleAssetId: null })} />
                     <div className="grid grid-cols-2 gap-3 mt-2">
                       <div>
                         <label className="block text-[9px] text-[#222735] font-mono font-bold uppercase mb-0.5">Language Code</label>
@@ -466,9 +525,9 @@ const AddAnime = () => {
                 <div className="space-y-3">
                   <div className="space-y-2 bg-[#caccce] p-2 border border-[#9fa2a8]">
                     <span className="text-[10px] font-black tracking-wider text-[#2a3243] block border-b border-[#9fa2a8] pb-0.5 mb-1.5">MOVIE SUBTITLE</span>
-                    <SubtitleUpload folderName={folderName} currentUrl={payload.movieSubtitleUrl} currentPublicId={payload.movieSubtitlePublicId}
-                      onUpload={(url, id) => updatePayload({ movieSubtitleUrl: url, movieSubtitlePublicId: id })}
-                      onRemove={() => updatePayload({ movieSubtitleUrl: null, movieSubtitlePublicId: null })} />
+                    <SubtitleUpload onFileSelected={setMovieSubtitleFile} folderName={folderName} currentUrl={payload.movieSubtitleUrl} currentPublicId={payload.movieSubtitlePublicId} currentAssetId={payload.movieSubtitleAssetId}
+                      onUpload={(url, id, asset) => updatePayload({ movieSubtitleUrl: url, movieSubtitlePublicId: id, movieSubtitleAssetId: asset?.assetId ?? null })}
+                      onRemove={() => updatePayload({ movieSubtitleUrl: null, movieSubtitlePublicId: null, movieSubtitleAssetId: null })} />
                     <div className="grid grid-cols-2 gap-3 mt-2">
                       <div>
                         <label className="block text-[9px] text-[#222735] font-mono font-bold uppercase mb-0.5">Language Code</label>

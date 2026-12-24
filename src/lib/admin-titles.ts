@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { animeFields, CatalogueError, embeddedSubtitle, type animeCreate, type animeUpdate } from "@/lib/admin-api";
+import { publicTitleMediaUrl, type TitleMediaKind } from "@/lib/media-delivery";
 import { prisma } from "@/lib/prisma";
 
 type TitleInput = z.output<typeof animeUpdate>;
@@ -24,6 +25,14 @@ function titleData(input: TitleInput) {
   return { ...fields, releaseDate: release, image: imageUrl };
 }
 
+function hasNeonSignedQuery(value: string | null | undefined) {
+  if (!value) return false;
+  try {
+    const query = new URL(value).searchParams;
+    return [...query.keys()].some((key) => /^x-amz-(algorithm|credential|date|expires|signature|security-token)$/i.test(key));
+  } catch { return false; }
+}
+
 export async function createTitle(payload: z.output<typeof animeCreate>, actorId: string) {
   const subtitle = payload.type === "Movie" ? embeddedSubtitle(payload) : null;
   if (payload.isPublished && !payload.category) throw new CatalogueError("Choose a category before publishing");
@@ -43,16 +52,32 @@ export async function createTitle(payload: z.output<typeof animeCreate>, actorId
 export async function updateTitle(id: string, input: TitleInput) {
   return prisma.$transaction(async (tx) => {
     const current = await tx.anime.findUnique({
-      where: { id }, select: { title: true, slug: true, category: true, isPublished: true },
+      where: { id }, select: {
+        title: true, slug: true, category: true, isPublished: true,
+        mediaAssets: {
+          where: { retiredAt: null, kind: { in: ["POSTER", "BANNER", "THUMBNAIL", "TRAILER"] } },
+          select: { kind: true, slot: true }, orderBy: { slot: "asc" },
+        },
+      },
     });
     if (!current) throw new CatalogueError("Title not found", 404);
     const category = input.category === undefined ? current.category : input.category;
     if ((input.isPublished ?? current.isPublished) && !category) {
       throw new CatalogueError("Choose a category before publishing");
     }
-    return tx.anime.update({
+    const assets = current.mediaAssets as { kind: TitleMediaKind; slot: number }[];
+    const media = Object.fromEntries((["POSTER", "BANNER", "THUMBNAIL", "TRAILER"] as const).map((kind) => [
+      kind.toLowerCase() + "s",
+      assets.filter((asset) => asset.kind === kind).map((asset) => publicTitleMediaUrl(id, kind, asset.slot)),
+    ]));
+    const poster = assets.find((asset) => asset.kind === "POSTER" && asset.slot === 0);
+    const data = titleData(input);
+    if (poster) data.image = publicTitleMediaUrl(id, "POSTER", poster.slot);
+    else if (hasNeonSignedQuery(input.imageUrl)) throw new CatalogueError("Use an application media URL for Neon assets");
+    const anime = await tx.anime.update({
       where: { id },
-      data: { ...titleData(input), slug: input.slug ?? current.slug ?? generatedSlug(input.title ?? current.title) },
+      data: { ...data, slug: input.slug ?? current.slug ?? generatedSlug(input.title ?? current.title) },
     });
+    return { ...anime, media };
   }, { isolationLevel: "Serializable" });
 }

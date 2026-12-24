@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -64,6 +65,9 @@ model Account {
   refreshToken String?
   idToken      String?
   expiresAt    DateTime?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope        String?
   password     String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -168,6 +172,7 @@ model Anime {
   seasons    Season[]
   reviews    Review[]
   newsAnimes NewsAnime[]
+  mediaAssets MediaAsset[]
 
   @@index([status])
   @@index([type])
@@ -217,7 +222,7 @@ model Subtitle {
   language     String
   languageName String
   format       SubtitleFormat @default(SRT)
-  fileUrl      String
+  fileUrl      String?
   fileSizeKb   Int?
   isVerified   Boolean        @default(false)
   isPublished  Boolean        @default(false)
@@ -230,6 +235,7 @@ model Subtitle {
   episode    Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
   anime      Anime?   @relation(fields: [animeId], references: [id], onDelete: Cascade)
   uploadedBy User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  mediaAssets MediaAsset[]
 
   @@index([episodeId])
   @@index([animeId])
@@ -346,4 +352,97 @@ model NewsAnime {
 
   @@id([newsPostId, animeId])
   @@index([animeId])
+}
+
+enum StorageProvider {
+  CLOUDINARY
+  NEON
+  EXTERNAL
+}
+
+enum MediaKind {
+  SUBTITLE
+  POSTER
+  BANNER
+  THUMBNAIL
+  TRAILER
+}
+
+enum MediaUploadIntentState {
+  PENDING
+  ATTACHED
+  CLEANUP_PENDING
+  CLEANED
+}
+
+model MediaAsset {
+  id           String          @id @default(uuid())
+  animeId      String?
+  subtitleId   String?
+  kind         MediaKind
+  slot         Int             @default(0)
+  provider     StorageProvider
+  bucket       String?
+  objectKey    String?
+  legacyUrl    String?
+  mimeType     String?
+  sizeBytes    BigInt?
+  width        Int?
+  height       Int?
+  durationMs   Int?
+  originalName String?
+  createdAt    DateTime        @default(now())
+  retiredAt    DateTime?
+
+  anime        Anime?               @relation(fields: [animeId], references: [id], onDelete: Restrict)
+  subtitle     Subtitle?            @relation(fields: [subtitleId], references: [id], onDelete: Restrict)
+  uploadIntent MediaUploadIntent?
+  cleanup      MediaObjectCleanup?
+
+  @@unique([provider, bucket, objectKey])
+  @@unique([animeId, kind, slot], map: "MediaAsset_active_title_slot", where: raw("animeId IS NOT NULL AND retiredAt IS NULL"))
+  @@unique([subtitleId], map: "MediaAsset_active_subtitle", where: raw("subtitleId IS NOT NULL AND retiredAt IS NULL"))
+  @@index([animeId, kind, retiredAt])
+  @@index([subtitleId, retiredAt])
+}
+
+model MediaUploadIntent {
+  id            String                 @id @default(uuid())
+  bucket        String
+  objectKey     String
+  kind          MediaKind
+  ownerType     String
+  ownerId       String
+  slot          Int                    @default(0)
+  originalName  String
+  mimeType      String
+  state         MediaUploadIntentState @default(PENDING)
+  mediaAssetId  String?                @unique
+  expiresAt     DateTime
+  attempts      Int                    @default(0)
+  nextAttemptAt DateTime?
+  lastErrorCode String?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  mediaAsset MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@unique([bucket, objectKey])
+  @@index([ownerType, ownerId, state])
+  @@index([state, expiresAt])
+  @@index([state, nextAttemptAt])
+}
+
+model MediaObjectCleanup {
+  id            String    @id @default(uuid())
+  mediaAssetId  String    @unique
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  completedAt   DateTime?
+  lastErrorCode String?
+  requestedAt   DateTime  @default(now())
+
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@index([completedAt, nextAttemptAt])
 }

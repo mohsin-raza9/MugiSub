@@ -288,7 +288,7 @@ export default function AnimeAdminPage() {
 
     return (
         <div className="flex flex-col h-[calc(100vh-60px)] mt-5">
-            <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#2e384d #1a202c' }}>
+            <div className="flex-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#2e384d_#1a202c]">
                 {loading ? (
                     <div className="flex items-center justify-center h-40">
                         <Loader2 size={24} className="text-gray-500 animate-spin" />

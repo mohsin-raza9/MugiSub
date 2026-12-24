@@ -1,0 +1,222 @@
+
+/* Public-only theme adjustments. Complex image overlays stay as CSS layers. */
+.ms-brand-dark { display: none; }
+.ms-dark-mode .ms-brand-light { display: none; }
+.ms-dark-mode .ms-brand-dark { display: block; }
+
+.ms-nav-divider, .ms-control-divider {
+  @apply h-6 w-px shrink-0 bg-mugi-plum/70;
+}
+.ms-desktop-nav a,.ms-theme-button { outline:1px solid transparent; outline-offset:2px; border-radius:999px; }
+.ms-desktop-nav a:hover,.ms-desktop-nav a:focus-visible,.ms-theme-button:hover,.ms-theme-button:focus-visible { outline-color:#25202D; }
+.ms-dark-mode .ms-nav-divider, .ms-dark-mode .ms-control-divider {
+  @apply bg-mugi-cream/60;
+}
+
+.ms-home .ms-hero, .ms-home .ms-final {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-image: none;
+}
+.ms-home .ms-hero {
+  background-color: #2B223A;
+}
+.ms-home .ms-hero::before, .ms-home .ms-final::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.ms-home .ms-hero::before {
+  background-image: linear-gradient(90deg, #2B223A 0%, #2B223A 31%, #2B223AE8 47%, #2B223A3D 78%, #2B223A12 100%), url('/mugisub-hero-anime.webp');
+  background-position: center, right 38%;
+}
+.ms-home .ms-hero-copy, .ms-home .ms-final > div {
+  position: relative;
+  z-index: 1;
+}
+.ms-home .ms-final {
+  background-color: #F7F3EB;
+}
+.ms-home .ms-final::before {
+  background-image: linear-gradient(90deg, #F7F3EB 0%, #F7F3EB 28%, #F7F3EBF2 42%, #F7F3EB40 56%, transparent 64%), url('/mugisub-discovery.jpg');
+  background-position: center, right center;
+  background-size:cover,100% 100%;
+}
+.ms-dark-mode .ms-home .ms-hero::before {
+  background-image: linear-gradient(90deg, #211A2D 0%, #211A2D 31%, #2B223AED 52%, #2B223A80 78%, #2B223A4D 100%), url('/mugisub-hero-anime.webp');
+}
+.ms-dark-mode .ms-home .ms-final {
+  background-color: #25202D;
+}
+.ms-dark-mode .ms-home .ms-final::before {
+  background-image: linear-gradient(90deg, #25202D 0%, #25202D 30%, #25202DF2 44%, #25202D40 59%, transparent 68%), url('/mugisub-discovery.jpg');
+}
+
+.ms-dark-mode .ms-site,
+.ms-dark-mode .ms-site:has(.ms-home) {
+  @apply bg-base-200 text-base-content;
+}
+.ms-dark-mode .ms-header {
+  @apply bg-base-100 text-base-content border-base-300;
+}
+.ms-dark-mode .ms-menu-button {
+  @apply text-base-content border-base-300;
+}
+.ms-dark-mode .ms-mobile-nav {
+  @apply bg-base-100 border-base-300;
+}
+.ms-dark-mode .ms-mobile-nav > a {
+  @apply border-base-300;
+}
+.ms-dark-mode .ms-home .ms-catalogue,
+.ms-dark-mode .ms-home .ms-poster-shelf,
+.ms-dark-mode .ms-home .ms-faq {
+  @apply text-base-content;
+}
+.ms-dark-mode .ms-home .ms-poster-shelf,
+.ms-dark-mode .ms-home .ms-faq details {
+  @apply border-base-300;
+}
+.ms-dark-mode .ms-home .ms-shelf-empty,
+.ms-dark-mode .ms-home .ms-card-meta,
+.ms-dark-mode .ms-home .ms-section-heading p:not(.ms-eyebrow),
+.ms-dark-mode .ms-home .ms-faq p,
+.ms-dark-mode .ms-home .ms-step p {
+  @apply text-[#D5CBD8];
+}
+.ms-dark-mode .ms-home .ms-shelf-actions button,
+.ms-dark-mode .ms-home .ms-pagination a {
+  @apply border-base-300 bg-base-100 text-base-content;
+}
+.ms-dark-mode .ms-home .ms-shelf-actions button:hover:not(:disabled) {
+  @apply border-mugi-coral text-mugi-coral;
+}
+.ms-dark-mode .ms-home .ms-filter-bar,
+.ms-dark-mode .ms-home .ms-empty,
+.ms-dark-mode .ms-home .ms-no-poster {
+  @apply border-base-300 bg-base-100 text-base-content;
+}
+.ms-dark-mode .ms-home .ms-sort select,
+.ms-dark-mode .ms-home .ms-filter-search input {
+  @apply text-base-content;
+}
+.ms-dark-mode .ms-home .ms-faq summary::after,
+.ms-dark-mode .ms-home .ms-title-dot {
+  @apply text-mugi-coral;
+}
+.ms-dark-mode .ms-home .ms-final p:not(.ms-eyebrow) {
+  @apply text-[#E7DFE9];
+}
+.ms-home .ms-final .dui-btn,
+.ms-home .ms-type-badge.dui-badge {
+  @apply border-0 shadow-none;
+}
+
+/* The public detail route shares the same shell and theme controls. */
+.ms-dark-mode .ms-detail-header {
+  @apply bg-[#342A40] text-base-content;
+}
+.ms-dark-mode .ms-detail-header .ms-button {
+  @apply bg-mugi-cream text-mugi-plum;
+}
+.ms-dark-mode .ms-detail-header .ms-button:hover {
+  @apply bg-mugi-surface text-mugi-plum;
+}
+.ms-dark-mode .ms-detail .ms-back,
+.ms-dark-mode .ms-detail .ms-section-heading,
+.ms-dark-mode .ms-detail .ms-media {
+  @apply text-base-content;
+}
+.ms-dark-mode .ms-detail .ms-season,
+.ms-dark-mode .ms-detail .ms-file-icon,
+.ms-dark-mode .ms-detail .ms-empty,
+.ms-dark-mode .ms-detail .ms-no-files {
+  @apply border-base-300 bg-base-100 text-base-content;
+}
+.ms-dark-mode .ms-detail .ms-subtitle-row {
+  @apply border-base-300 bg-[#302838] text-base-content;
+}
+.ms-dark-mode .ms-detail .ms-format,
+.ms-dark-mode .ms-detail .ms-episode {
+  @apply border-base-300;
+}
+.ms-dark-mode .ms-detail .ms-episode h3 > span {
+  @apply bg-[#4B3C57] text-base-content;
+}
+.ms-dark-mode .ms-detail-body .ms-button {
+  @apply bg-mugi-coral text-mugi-plum;
+}
+
+@media (max-width: 900px) {
+  .ms-nav-divider { display: none; }
+}
+@media (max-width: 760px) {
+  .ms-home .ms-hero::before {
+    background-image: linear-gradient(90deg, #2B223AF5 0%, #2B223ACC 55%, #2B223A70 100%), url('/mugisub-hero-anime.webp');
+    background-position: center, right center;
+  }
+  .ms-home .ms-final::before {
+    background-image: linear-gradient(90deg, #F7F3EBFC 0%, #F7F3EBE8 44%, #F7F3EB55 66%, transparent 78%), url('/mugisub-discovery.jpg');
+  }
+  .ms-dark-mode .ms-home .ms-final::before {
+    background-image: linear-gradient(90deg, #25202DFC 0%, #25202DE8 48%, #25202D55 70%, transparent 82%), url('/mugisub-discovery.jpg');
+  }
+}
+@media (max-width: 480px) {
+  .ms-control-divider { display: none; }
+}
+
+.ms-home h1,.ms-home h2,.ms-home h3 { font-family:'Avatar Airbender','Playfair Display',Georgia,serif; }
+
+/* Navbar alignment and compact control cluster. */
+.ms-header-inner {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  gap:16px;
+  min-width:0;
+}
+.ms-header-inner > .ms-brand { min-width:0; justify-self:start; }
+.ms-header-inner > .ms-desktop-nav { min-width:0; justify-self:center; margin:0; white-space:nowrap; }
+.ms-header-controls { display:flex; align-items:center; justify-self:end; gap:7px; min-width:0; }
+.ms-header-controls .ms-language-control { gap:4px; padding-inline:5px; }
+.ms-header-controls .ms-language-control > svg { width:16px; height:16px; stroke-width:1.75; }
+.ms-header-controls .ms-theme-button { width:34px; height:34px; }
+.ms-header-controls .ms-theme-button svg { width:16px; height:16px; }
+.ms-header-controls .ms-nav-divider { display:block; width:1px; height:22px; flex:none; margin-inline:2px; background:var(--ms-border); }
+.ms-header-controls .ms-auth-actions { gap:6px; }
+.ms-header-controls .ms-auth-actions a,
+.ms-header-controls .ms-auth-actions button { min-height:36px; padding:7px 12px; white-space:nowrap; }
+.ms-header-controls .ms-auth-login,
+.ms-header-controls .ms-auth-signup:not(.ms-auth-primary) { border:1px solid var(--ms-border); color:var(--ms-text); background:transparent; }
+.ms-header-controls .ms-auth-login:hover,
+.ms-header-controls .ms-auth-signup:hover,
+.ms-header-controls .ms-auth-login:focus-visible,
+.ms-header-controls .ms-auth-signup:focus-visible { background:var(--ms-navy); color:var(--ms-raised); border-color:var(--ms-navy); }
+.ms-header-controls .ms-auth-actions:has(.ms-auth-login:hover, .ms-auth-login:focus-visible) .ms-auth-signup,
+.ms-header-controls .ms-auth-actions:has(.ms-auth-signup:hover, .ms-auth-signup:focus-visible) .ms-auth-signup { background:transparent; color:var(--ms-text); border-color:var(--ms-border); }
+.ms-header-controls .ms-auth-actions:has(.ms-auth-login:hover, .ms-auth-login:focus-visible) .ms-auth-login,
+.ms-header-controls .ms-auth-actions:has(.ms-auth-signup:hover, .ms-auth-signup:focus-visible) .ms-auth-login { background:var(--ms-navy); color:var(--ms-raised); border-color:var(--ms-navy); }
+.ms-header-controls .ms-auth-login:focus-visible,
+.ms-header-controls .ms-auth-signup:focus-visible { outline:2px solid var(--ms-link); outline-offset:3px; }
+.ms-mobile-auth a.ms-auth-primary { background:var(--ms-navy); color:var(--ms-raised); border-color:var(--ms-navy); }
+.ms-mobile-auth a:not(.ms-auth-primary) { background:transparent; color:var(--ms-text); border-color:var(--ms-border); }
+@media(max-width:1000px) {
+  .ms-header-inner { grid-template-columns:minmax(0,1fr) auto; gap:12px; }
+  .ms-header-inner > .ms-desktop-nav { display:none; }
+  .ms-header-controls .ms-auth-actions { display:none; }
+  .ms-header-controls .ms-menu-button { display:block; }
+}
+@media(max-width:760px) {
+  .ms-header-inner { grid-template-columns:minmax(0,1fr) auto; }
+  .ms-header-controls { gap:5px; }
+  .ms-header-controls .ms-nav-divider { display:none; }
+}
+@media(max-width:480px) {
+  .ms-header-controls { gap:3px; }
+  .ms-header-controls .ms-menu-button { margin-left:2px; }
+}

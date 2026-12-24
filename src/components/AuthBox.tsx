@@ -1,25 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, ShieldCheck, Mail, RefreshCw, KeyRound, AlertCircle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, CheckCircle2, ShieldCheck, Mail, RefreshCw, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from 'next/link';
-import { registerSchema, loginSchema, forgotPasswordSchema, sanitizeInput } from "@/lib/validation";
+import { authRegisterSchema, loginSchema, forgotPasswordSchema, sanitizeInput } from "@/lib/validation";
+import { getSafeAuthRedirect } from '@/lib/safe-redirect';
+import AuthPageLayout from '@/components/AuthPageLayout';
 
 type AuthMode = "login" | "register" | "forgot";
 
-const AuthBox = () => {
+const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = true, initialMode = 'login' }: { googleOAuthAvailable?: boolean; emailVerificationRequired?: boolean; initialMode?: 'login' | 'register' }) => {
   const { data: session } = authClient.useSession();
   const router = useRouter();
 
-  const [mode, setMode] = useState<AuthMode>("login");
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [identifier, setIdentifier] = useState("");
   const [email, setEmail] = useState("");
-  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
 
   const [error, setError] = useState("");
@@ -28,6 +32,14 @@ const AuthBox = () => {
   const [successMsg, setSuccessMsg] = useState("");
   const [resendingEmail, setResendingEmail] = useState(false);
   const [resendStatus, setResendStatus] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const resendBlockedUntil = useRef(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timeout = window.setTimeout(() => setResendCooldown(seconds => Math.max(0, seconds - 1)), 1000);
+    return () => window.clearTimeout(timeout);
+  }, [resendCooldown]);
 
   // Helper for password strength calculation
   const getPasswordStrength = (pwd: string) => {
@@ -65,33 +77,42 @@ const AuthBox = () => {
         }
 
         const isEmail = cleanIdentifier.includes("@");
+        const callbackURL = getAuthDestination();
         const authPromise = isEmail
           ? authClient.signIn.email({
               email: cleanIdentifier,
               password,
               rememberMe,
+              callbackURL,
             })
           : authClient.signIn.username({
               username: cleanIdentifier,
               password,
               rememberMe,
+              callbackURL,
             });
 
         const res = await authPromise;
         if (res.error) {
-          // Generic error message prevents user enumeration
-          setError("Invalid email, username, or password.");
+          const message = res.error.message?.toLowerCase() || '';
+          if (message.includes('email not verified')) {
+            if (isEmail) setPendingEmail(cleanIdentifier);
+            setError(isEmail ? "Please verify your email first. You can request a new verification link below." : "Please verify your email before signing in. Use your email address to resend the verification link.");
+          } else if (message.includes('banned') || message.includes('disabled')) {
+            setError("This account is disabled. Contact support if you think this is a mistake.");
+          } else {
+            setError("Invalid email, username, or password.");
+          }
         } else {
-          router.push("/");
+          router.push(getAuthDestination());
           router.refresh();
         }
       } else if (mode === "register") {
-        const cleanUsername = sanitizeInput(username).toLowerCase();
         const cleanEmail = sanitizeInput(email);
-        const cleanName = sanitizeInput(name) || cleanUsername;
+        const cleanName = sanitizeInput(name);
+        const callbackURL = getAuthDestination();
 
-        const regValidation = registerSchema.safeParse({
-          username: cleanUsername,
+        const regValidation = authRegisterSchema.safeParse({
           email: cleanEmail,
           password,
           confirmPassword,
@@ -116,20 +137,26 @@ const AuthBox = () => {
           email: cleanEmail,
           password,
           name: cleanName,
-          username: cleanUsername,
+          callbackURL,
         });
 
         if (res.error) {
           const errMsg = res.error.message || "";
-          if (errMsg.toLowerCase().includes("username") || errMsg.toLowerCase().includes("user already exists")) {
-            setError("That username or email is already registered. Please choose another or log in.");
+          if (errMsg.toLowerCase().includes("user already exists") || errMsg.toLowerCase().includes("email already exists")) {
+            setError("That email is already registered. Sign in or use a different email address.");
           } else {
             setError(errMsg || "Registration failed. Please try again.");
           }
         } else {
-          setSuccessMsg("Account successfully created! Welcome to MugiSub.");
-          router.push("/");
-          router.refresh();
+          if (emailVerificationRequired) {
+            setPendingEmail(cleanEmail);
+            setResendStatus("");
+            setSuccessMsg("Your verification email was accepted. Open the link in your inbox to finish creating your account.");
+          } else {
+            setPendingEmail("");
+            router.replace(callbackURL);
+            router.refresh();
+          }
         }
       } else if (mode === "forgot") {
         const cleanEmail = sanitizeInput(email);
@@ -158,18 +185,45 @@ const AuthBox = () => {
   };
 
   const handleResendVerification = async () => {
-    if (!session?.user?.email) return;
+    const address = pendingEmail || session?.user?.email;
+    if (!address) return;
+    if (resendingEmail || Date.now() < resendBlockedUntil.current) return;
+    resendBlockedUntil.current = Date.now() + 30_000;
+    setResendCooldown(30);
     setResendingEmail(true);
     setResendStatus("");
     try {
-      await authClient.sendVerificationEmail({
-        email: session.user.email,
+      const result = await authClient.sendVerificationEmail({
+        email: address,
+        callbackURL: getAuthDestination(),
       });
-      setResendStatus("Verification link dispatched! Please check your inbox and spam folder.");
+      if (result.error) throw new Error('Verification email request failed');
+      setResendStatus("Your verification email request was accepted. Check your inbox and spam folder.");
     } catch (err: any) {
-      setResendStatus("Failed to resend email. Please wait a minute and try again.");
+      setResendStatus("We couldn’t send the verification email. Check the email service configuration or try again shortly.");
     } finally {
       setResendingEmail(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!googleOAuthAvailable || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const destination = getAuthDestination();
+      const errorCallbackURL = `/auth?redirect=${encodeURIComponent(destination)}&oauthError=1`;
+      const result = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL: destination,
+        newUserCallbackURL: destination,
+        errorCallbackURL,
+      });
+      if (result.error) setError("Google sign-in could not be started. Please try email sign-in or try again.");
+    } catch {
+      setError("Google sign-in could not be started. Please try email sign-in or try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -179,83 +233,69 @@ const AuthBox = () => {
     router.refresh();
   };
 
-  // Pending email verification banner modal
-  if (session?.user && !session.user.emailVerified) {
+  const verificationAddress = emailVerificationRequired
+    ? pendingEmail || (session?.user && !session.user.emailVerified ? session.user.email : '')
+    : '';
+  if (verificationAddress) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 font-sans p-4">
-        <div className="bg-[#bdbfc3] w-full max-w-[420px] rounded-sm border border-[#999] shadow-xl p-5 flex flex-col items-center text-center">
-          <Mail size={32} className="text-[#2b2f3d] mb-2" />
-          <h2 className="text-[18px] font-bold text-black mb-1">Verify Your Email Address</h2>
-          <p className="text-[13px] text-black mb-3">
-            We sent a verification link to <strong className="text-[#a11f1f]">{session.user.email}</strong>.
-            Please verify your email to unlock all platform features.
-          </p>
-
-          {resendStatus && (
-            <div className="w-full text-emerald-900 bg-emerald-100 border border-emerald-300 p-2 text-[11px] font-bold mb-3">
-              {resendStatus}
-            </div>
-          )}
-
-          <div className="flex flex-col sm:flex-row gap-2 w-full justify-center">
-            <button
-              onClick={handleResendVerification}
-              disabled={resendingEmail}
-              className="bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-2 px-4 font-bold text-[12px] transition-colors border border-[#2b2f3d] flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              <RefreshCw size={13} className={resendingEmail ? "animate-spin" : ""} />
-              <span>{resendingEmail ? "Sending..." : "Resend Verification Email"}</span>
-            </button>
-            <button
-              onClick={() => router.push("/")}
-              className="bg-transparent hover:bg-black/10 text-black py-2 px-4 font-bold text-[12px] transition-colors border border-black/30"
-            >
-              Continue to Home
-            </button>
-          </div>
+      <AuthPageLayout>
+        <div className="mugi-auth-heading">
+          <p className="mugi-auth-eyebrow">ONE MORE STEP</p>
+          <div className="mugi-auth-icon"><Mail size={24} /></div>
+          <h1>Check your inbox.</h1>
+          <p>Confirm <strong>{verificationAddress}</strong> using the link in your email. You can request another link below.</p>
         </div>
-      </div>
+        {successMsg && <div className="mugi-auth-message is-success" role="status">{successMsg}</div>}
+        {resendStatus && <div className={`mugi-auth-message ${resendStatus.startsWith('Your') ? 'is-success' : 'is-error'}`} role={resendStatus.startsWith('Your') ? 'status' : 'alert'}>{resendStatus}</div>}
+        <button type="button" onClick={handleResendVerification} disabled={resendingEmail || resendCooldown > 0} className="mugi-auth-primary">
+          <RefreshCw size={16} className={resendingEmail ? "animate-spin" : ""} />
+          <span>{resendingEmail ? "Sending…" : resendCooldown ? `Try again in ${resendCooldown}s` : "Resend verification email"}</span>
+        </button>
+        <button type="button" onClick={() => { if (session) void handleLogout(); setPendingEmail(""); setSuccessMsg(""); setMode("login"); }} className="mugi-auth-secondary mugi-auth-back">
+          Back to sign in
+        </button>
+      </AuthPageLayout>
     );
   }
 
   return (
-    <div className="min-h-100 bg-[#bdbfc3] flex items-center justify-center font-sans p-4">
-      <div className="w-full max-w-[400px] bg-[#bdbfc3] rounded-md shadow-lg overflow-hidden border border-[#999]">
+    <AuthPageLayout>
+          <div className="mugi-auth-heading">
+            <p className="mugi-auth-eyebrow">YOUR MUGISUB ACCOUNT</p>
+            <h1>{session ? 'Welcome back.' : mode === 'register' ? 'Create your account.' : mode === 'forgot' ? 'Reset your password.' : 'Welcome back.'}</h1>
+            <p>{session ? 'Your account is ready.' : mode === 'register' ? 'Join the subtitle discovery community.' : mode === 'forgot' ? 'We’ll help you get back into your account.' : 'Sign in to pick up where your next story begins.'}</p>
+          </div>
 
         {session ? (
           /* Profile / Welcome View if user is already logged in */
           <div className="p-4 flex flex-col gap-3">
-            <div className="bg-[#2b2f3d] text-[#e1e5f0] font-bold uppercase tracking-wide px-3 py-1.5 text-[11px] mb-1 flex items-center justify-between">
-              <span>Currently Logged In</span>
-              <ShieldCheck size={14} className="text-emerald-400" />
+            <div className="mugi-auth-account-summary">
+              <div className="mugi-auth-account-status"><span>Signed in</span><ShieldCheck size={17} /></div>
+              <dl>
+                <div><dt>Name</dt><dd>{session.user.name}</dd></div>
+                <div><dt>Username</dt><dd>@{session.user.username || "n/a"}</dd></div>
+                <div><dt>Email</dt><dd>{session.user.email}</dd></div>
+                <div><dt>Role</dt><dd><span className="mugi-auth-role">{session.user.role || 'User'}</span></dd></div>
+              </dl>
             </div>
-            <div className="text-[12px] text-black space-y-1.5 px-1">
-              <div>Logged in as: <strong className="text-[#a11f1f]">{session.user.name}</strong></div>
-              <div>Username: <span className="font-mono text-blue-800">@{session.user.username || "n/a"}</span></div>
-              <div className="truncate">Email: {session.user.email}</div>
-              <div>Role: <span className="bg-[#1f5da1] text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">{session.user.role || 'user'}</span></div>
-            </div>
-            <div className="flex gap-2 mt-4">
-              <Link
-                href="/profile"
-                className="flex-1 bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-1.5 px-3 font-bold text-[12px] text-center transition-colors border border-[#2b2f3d]"
-              >
-                My Profile
-              </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="bg-[#800] hover:bg-[#a00] text-white py-1.5 px-4 font-bold text-[12px] transition-colors border border-[#800]"
-              >
-                Log Out
-              </button>
+            <div className="mugi-auth-account-actions">
+              <Link href="/profile" className="mugi-auth-secondary">My profile</Link>
+              <button type="button" onClick={handleLogout} className="mugi-auth-secondary">Sign out</button>
             </div>
           </div>
         ) : (
           /* Authentication Form */
+          <>
+          {mode !== 'forgot' && <div className="mugi-auth-google-wrap">
+            <button type="button" onClick={() => void handleGoogleSignIn()} disabled={!googleOAuthAvailable || loading} className="mugi-auth-google">
+              <GoogleMark /> Continue with Google
+            </button>
+            {!googleOAuthAvailable && <p className="mugi-auth-provider-note">Google sign-in needs server configuration for GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.</p>}
+            <div className="mugi-auth-or"><span>or continue with email</span></div>
+          </div>}
           <form onSubmit={handleAuth} className="flex flex-col w-full">
             {/* Tab strip */}
-            <div className="flex w-full border-b border-[#999999]">
+            <div className="mugi-auth-tabs flex w-full border-b border-[#999999]">
               <button
                 type="button"
                 onClick={() => { setMode("login"); setError(""); setFieldErrors({}); setSuccessMsg(""); }}
@@ -263,7 +303,7 @@ const AuthBox = () => {
                   mode === "login" || mode === "forgot" ? "bg-[#bdbfc3] text-black" : "bg-[#800] text-[#cfd1d4] hover:bg-[#900]"
                 }`}
               >
-                Login
+                Sign In
               </button>
               <button
                 type="button"
@@ -272,7 +312,7 @@ const AuthBox = () => {
                   mode === "register" ? "bg-[#bdbfc3] text-black" : "bg-[#800] text-[#cfd1d4] hover:bg-[#900]"
                 }`}
               >
-                Register
+                Sign Up
               </button>
             </div>
 
@@ -281,8 +321,9 @@ const AuthBox = () => {
               <div className="flex flex-col gap-2">
                 {mode === "login" && (
                   <div>
-                    <label className="text-[11px] font-bold text-black block mb-0.5">Email or Username</label>
+                    <label htmlFor="account-identifier" className="text-[11px] font-bold text-black block mb-0.5">Email or Username</label>
                     <input
+                      id="account-identifier"
                       type="text"
                       placeholder="Enter email or username"
                       value={identifier}
@@ -296,35 +337,26 @@ const AuthBox = () => {
                 {mode === "register" && (
                   <>
                     <div>
-                      <label className="text-[11px] font-bold text-black block mb-0.5">Username (unique handle)</label>
+                      <label htmlFor="register-name" className="text-[11px] font-bold text-black block mb-0.5">Full Name</label>
                       <input
+                        id="register-name"
                         type="text"
-                        placeholder="e.g. otaku_samurai"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
+                        autoComplete="name"
+                        placeholder="Your full name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
                         required
                         className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
                       />
-                      {fieldErrors.username && (
-                        <span className="text-[10px] text-red-700 font-bold">{fieldErrors.username}</span>
-                      )}
+                      {fieldErrors.name && <span className="text-[10px] text-red-700 font-bold">{fieldErrors.name}</span>}
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-bold text-black block mb-0.5">Display Name (optional)</label>
+                      <label htmlFor="register-email" className="text-[11px] font-bold text-black block mb-0.5">Email</label>
                       <input
-                        type="text"
-                        placeholder="Your public name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] font-bold text-black block mb-0.5">Email Address</label>
-                      <input
+                        id="register-email"
                         type="email"
+                      autoComplete="email"
                         placeholder="user@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -340,8 +372,9 @@ const AuthBox = () => {
 
                 {mode === "forgot" && (
                   <div>
-                    <label className="text-[11px] font-bold text-black block mb-0.5">Account Email Address</label>
+                    <label htmlFor="forgot-email" className="text-[11px] font-bold text-black block mb-0.5">Account Email Address</label>
                     <input
+                      id="forgot-email"
                       type="email"
                       placeholder="user@example.com"
                       value={email}
@@ -354,15 +387,22 @@ const AuthBox = () => {
 
                 {mode !== "forgot" && (
                   <div>
-                    <label className="text-[11px] font-bold text-black block mb-0.5">Password</label>
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
-                    />
+                    <label htmlFor="account-password" className="text-[11px] font-bold text-black block mb-0.5">Password</label>
+                    <div className="mugi-password-field">
+                      <input
+                        id="account-password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                        placeholder="••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
+                      />
+                      <button type="button" className="mugi-password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
                     {fieldErrors.password && (
                       <span className="text-[10px] text-red-700 font-bold">{fieldErrors.password}</span>
                     )}
@@ -385,15 +425,22 @@ const AuthBox = () => {
 
                 {mode === "register" && (
                   <div>
-                    <label className="text-[11px] font-bold text-black block mb-0.5">Confirm Password</label>
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      required
-                      className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
-                    />
+                    <label htmlFor="register-password-confirm" className="text-[11px] font-bold text-black block mb-0.5">Confirm Password</label>
+                    <div className="mugi-password-field">
+                      <input
+                        id="register-password-confirm"
+                        type={showConfirmPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="••••••••"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        required
+                        className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
+                      />
+                      <button type="button" className="mugi-password-toggle" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={showConfirmPassword}>
+                        {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
                     {fieldErrors.confirmPassword && (
                       <span className="text-[10px] text-red-700 font-bold">{fieldErrors.confirmPassword}</span>
                     )}
@@ -402,13 +449,13 @@ const AuthBox = () => {
               </div>
 
               {error && (
-                <div className="text-red-700 text-[11px] font-bold bg-red-100 p-2 border border-red-300 flex items-start gap-1.5">
+                <div role="alert" className="text-red-700 text-[11px] font-bold bg-red-100 p-2 border border-red-300 flex items-start gap-1.5">
                   <AlertCircle size={14} className="shrink-0 mt-0.5" />
                   <span>{error}</span>
                 </div>
               )}
               {successMsg && (
-                <div className="text-green-800 text-[11px] font-bold bg-green-100 p-2 border border-green-300 flex items-start gap-1.5">
+                <div role="status" className="text-green-800 text-[11px] font-bold bg-green-100 p-2 border border-green-300 flex items-start gap-1.5">
                   <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
                   <span>{successMsg}</span>
                 </div>
@@ -456,18 +503,25 @@ const AuthBox = () => {
                   ) : (
                     mode !== "forgot" && <ArrowRight size={14} color="#ffffff" className="shrink-0" />
                   )}
-                  <span>
-                    {loading ? "Processing..." : mode === "login" ? "Sign In" : mode === "register" ? "Create Account" : "Send Reset Link"}
-                  </span>
+                  <span>{loading ? "Processing…" : mode === "login" ? "Sign In" : mode === "register" ? "Sign Up" : "Send Reset Link"}</span>
                 </button>
               </div>
             </div>
           </form>
+          </>
         )}
 
-      </div>
-    </div>
+    </AuthPageLayout>
   );
 };
+
+function GoogleMark() {
+  return <svg aria-hidden="true" viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z"/><path fill="#34A853" d="M24 44c5.6 0 10.4-1.9 13.8-5.1l-6.6-5.1c-1.8 1.2-4.2 2-7.2 2-5.5 0-10.1-3.7-11.8-8.7H5.4v5.3A20 20 0 0 0 24 44Z"/><path fill="#4A90E2" d="M12.2 27.1a12 12 0 0 1 0-6.2v-5.3H5.4a20 20 0 0 0 0 16.8l6.8-5.3Z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3l5.9-5.9A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.4 15.6l6.8 5.3c1.7-5 6.3-8.7 11.8-8.7Z"/></svg>;
+}
+
+function getAuthDestination() {
+  const params = new URLSearchParams(window.location.search);
+  return getSafeAuthRedirect(params.get('redirect'), params.get('callbackUrl'), window.location.origin);
+}
 
 export default AuthBox;

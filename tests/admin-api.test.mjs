@@ -7,30 +7,53 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const sessionHeader = new Headers({ cookie: "test-session" });
 
-function loadAdminRoutes(role, { banned = false, impersonated = false, failSession = false, storageFetch } = {}) {
+function loadAdminRoutes(role, { banned = false, impersonated = false, failSession = false, storageFetch, failAuditAt = 0 } = {}) {
   const writes = [];
   const audits = [];
   const calls = [];
   const catalogueRecord = { id: "record-1", animeId: "record-1", role: "User", banned: false };
+  let userRecord = { ...catalogueRecord };
+  let transactionActive = false;
+  let auditAttempts = 0;
   const model = (table) => ({
     findMany: async () => { calls.push(table); return []; },
     findUnique: async ({ where }) => {
       calls.push(table);
       if (table === "user" && where.id === "actor-1") return { role, banned };
-      return catalogueRecord;
+      return table === "user" ? userRecord : { ...catalogueRecord, mediaAssets: [] };
     },
     count: async () => { calls.push(table); return 0; },
-    create: async ({ data }) => { calls.push(table); writes.push(data); return catalogueRecord; },
+    create: async ({ data }) => {
+      calls.push(table);
+      if (table === "auditLog") {
+        assert.equal(transactionActive, true, "audit write must use the mutation transaction");
+        if (++auditAttempts === failAuditAt) throw new Error("Mock audit storage failure");
+        audits.push(data);
+      } else writes.push(data);
+      return catalogueRecord;
+    },
     update: async ({ data }) => {
       calls.push(table);
       writes.push(data);
-      return { ...catalogueRecord, ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) };
+      const updated = { ...(table === "user" ? userRecord : catalogueRecord), ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) };
+      if (table === "user") userRecord = updated;
+      return updated;
     },
     deleteMany: async ({ where }) => { calls.push(table); writes.push(where); return { count: 1 }; },
     delete: async () => { calls.push(table); writes.push(null); return catalogueRecord; },
   });
-  const prisma = Object.fromEntries(["anime", "season", "episode", "subtitle", "user"].map((table) => [table, model(table)]));
-  prisma.$transaction = async (operation) => operation(prisma);
+  const prisma = Object.fromEntries(["anime", "season", "episode", "subtitle", "user", "auditLog"].map((table) => [table, model(table)]));
+  prisma.$transaction = async (operation) => {
+    const previousUser = { ...userRecord };
+    const previousAudits = audits.length;
+    transactionActive = true;
+    try { return await operation(prisma); }
+    catch (error) {
+      userRecord = previousUser;
+      audits.length = previousAudits;
+      throw error;
+    } finally { transactionActive = false; }
+  };
   const mocks = {
     "next/headers": { headers: async () => sessionHeader },
     "@/lib/auth": {
@@ -72,7 +95,7 @@ function loadAdminRoutes(role, { banned = false, impersonated = false, failSessi
     return moduleRecord.exports;
   }
 
-  return { load, writes, audits, calls, prisma };
+  return { load, writes, audits, calls, prisma, getUser: () => userRecord };
 }
 
 const anime = { title: "Fixture movie", type: "movie", status: "finished" };
@@ -165,6 +188,33 @@ test("User role changes are audited, and self-demotion and self-suspension are d
   }]);
 });
 
+test("Suspension, unsuspension, combined updates and no-ops write the required audit rows", async () => {
+  const fixture = loadAdminRoutes("SuperAdmin");
+  const patch = (body) => invoke(fixture, "users", "PATCH", { userId: "record-1", ...body });
+  assert.equal((await patch({ role: "Developer", banned: true, banReason: "Policy violation" })).status, 200);
+  assert.deepEqual(fixture.audits.map((entry) => entry.action), ["ADMIN_ROLE_CHANGE", "ADMIN_USER_BAN"]);
+  assert.deepEqual(fixture.audits[1].details, {
+    targetUserId: "record-1", oldBanned: false, newBanned: true, reason: "Policy violation",
+  });
+  assert.equal((await patch({ role: "Developer", banned: true, banReason: "Policy violation" })).status, 200);
+  assert.equal(fixture.audits.length, 2);
+  assert.equal((await patch({ banned: false })).status, 200);
+  assert.equal(fixture.audits[2].action, "ADMIN_USER_UNBAN");
+  assert.deepEqual(fixture.audits[2].details, {
+    targetUserId: "record-1", oldBanned: true, newBanned: false, reason: "Policy violation",
+  });
+});
+
+test("Audit insertion failure rolls back user mutation and all audit rows", async () => {
+  const fixture = loadAdminRoutes("SuperAdmin", { failAuditAt: 2 });
+  const response = await invoke(fixture, "users", "PATCH", {
+    userId: "record-1", role: "Developer", banned: true, banReason: "Policy violation",
+  });
+  assert.equal(response.status, 500);
+  assert.deepEqual(fixture.getUser(), { id: "record-1", animeId: "record-1", role: "User", banned: false });
+  assert.deepEqual(fixture.audits, []);
+});
+
 test("Titles accept alternate titles, preserve slugs and require classification for publication", async () => {
   const fixture = loadAdminRoutes("Developer");
   const { writes, prisma } = fixture;
@@ -177,7 +227,7 @@ test("Titles accept alternate titles, preserve slugs and require classification 
   assert.match(writes[0].slug, /^fixture-movie-[a-f0-9]+$/);
   assert.equal(writes[0].titleJapanese, "Original");
   assert.equal(writes[0].releaseDate.toISOString(), "2022-01-01T00:00:00.000Z");
-  prisma.anime.findUnique = async () => writes[0];
+  prisma.anime.findUnique = async () => ({ ...writes[0], mediaAssets: [] });
   assert.equal((await invoke(fixture, "anime/[id]", "PATCH", { title: "Renamed", isPublished: false })).status, 200);
   assert.equal(writes[1].slug, writes[0].slug);
   assert.equal(writes[1].isPublished, false);

@@ -2,7 +2,6 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { adminApiError, adminRead, adminUserQuery, adminUserUpdate, badAdminInput, parseAdminBody } from "@/lib/admin-api";
 import { canAccessAdmin } from "@/lib/admin-permissions";
-import { createAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireAdminRole } from "@/lib/server-auth";
 import { sanitizeInput } from "@/lib/validation";
@@ -85,7 +84,7 @@ export async function PATCH(req: Request) {
       }
       const targetUser = await tx.user.findUnique({
         where: { id: userId },
-        select: { role: true, banned: true },
+        select: { role: true, banned: true, banReason: true },
       });
       if (!targetUser) {
         return { error: NextResponse.json({ error: "User not found" }, { status: 404 }) };
@@ -109,26 +108,34 @@ export async function PATCH(req: Request) {
           banReason: true,
         },
       });
-      return { targetUser, updatedUser };
+      if (updatedUser.role !== targetUser.role) {
+        await tx.auditLog.create({
+          data: {
+            userId: actorId,
+            action: "ADMIN_ROLE_CHANGE",
+            details: { targetUserId: userId, oldRole: targetUser.role, newRole: updatedUser.role },
+          },
+        });
+      }
+      if (Boolean(updatedUser.banned) !== Boolean(targetUser.banned)) {
+        await tx.auditLog.create({
+          data: {
+            userId: actorId,
+            action: updatedUser.banned ? "ADMIN_USER_BAN" : "ADMIN_USER_UNBAN",
+            details: {
+              targetUserId: userId,
+              oldBanned: Boolean(targetUser.banned),
+              newBanned: Boolean(updatedUser.banned),
+              reason: updatedUser.banned ? updatedUser.banReason : targetUser.banReason,
+            },
+          },
+        });
+      }
+      return { updatedUser };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     if (result.error) return result.error;
-    const { targetUser, updatedUser } = result;
-    if (updatedUser.role !== targetUser.role) {
-      await createAuditLog({
-        userId: actorId,
-        action: "ADMIN_ROLE_CHANGE",
-        details: { targetUserId: userId, oldRole: targetUser.role, newRole: updatedUser.role },
-      });
-    }
-
-    if (Boolean(updatedUser.banned) !== Boolean(targetUser.banned)) {
-      await createAuditLog({
-        userId: actorId,
-        action: updatedUser.banned ? "ADMIN_USER_BAN" : "ADMIN_USER_UNBAN",
-        details: { targetUserId: userId, reason: updatedUser.banReason },
-      });
-    }
+    const { updatedUser } = result;
     return NextResponse.json(
       { success: true, user: updatedUser },
       { headers: { "Cache-Control": "private, no-store" } },
