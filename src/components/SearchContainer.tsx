@@ -20,7 +20,6 @@ export default function SearchContainer({ onToggleSidebar }: SearchContainerProp
           >
             <Menu size={18} />
           </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-small.svg" alt="logo" className="h-[70px] w-auto shrink-0 max-w-full" />
         </div>
 

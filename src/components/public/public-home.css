@@ -1,0 +1,297 @@
+/* Reference review: a cohesive hero and a quieter discovery rhythm.
+   Scope content refinements to the homepage; retain the existing detail theme. */
+.ms-header-inner { @apply gap-[24px] py-[16px]; }
+.ms-brand img { @apply w-[220px] h-[42px]; }
+.ms-desktop-nav a { @apply py-[8px]; border-bottom:2px solid transparent; transition:color .18s, border-color .18s; }
+.ms-desktop-nav a:hover { @apply border-mugi-coral; }
+.ms-home .ms-hero { @apply m-[28px_0_30px]; @apply p-[58px] gap-[28px]; @apply grid-cols-[1.2fr_1fr]; @apply bg-mugi-plum text-mugi-surface rounded-[24px] overflow-hidden; }
+.ms-home .ms-hero-copy { @apply relative; z-index:1; @apply min-w-0; }
+.ms-home .ms-hero .ms-eyebrow { @apply text-[#e5c9ca] text-[10px]; letter-spacing:.13em; }
+.ms-home .ms-hero .ms-eyebrow > span { @apply bg-mugi-coral; }
+.ms-home .ms-hero h1 { @apply text-[clamp(40px,4.3vw,62px)]; @apply leading-[1.08]; letter-spacing:-.055em; text-wrap:balance; }
+.ms-home .ms-hero h1 span { @apply text-[#ffaaa3]; }
+.ms-home .ms-hero-description { @apply text-[#ded5e1] text-[16px] leading-[1.7]; @apply m-[24px_0]; @apply max-w-[410px]; }
+.ms-home .ms-search-large { @apply text-mugi-plum border-0; @apply p-[7px_7px_7px_16px]; box-shadow:0 8px 24px #160f2426; }
+.ms-home .ms-search-large button { width:auto; @apply min-h-[46px]; @apply p-[0_16px]; @apply flex gap-[10px] text-[14px] font-bold; }
+.ms-home .ms-search-large button:hover { background:#ff8d84; }
+.ms-home .ms-catalogue { @apply p-[56px_0_64px]; }
+.ms-home .ms-section-heading h2 { overflow-wrap:anywhere; }
+.ms-home .ms-empty { @apply bg-mugi-surface; border:1px solid #E6DDD2; @apply rounded-[18px]; @apply p-[44px_24px]; @apply gap-[12px]; }
+.ms-home .ms-empty > svg { box-sizing:content-box; @apply p-[16px]; background:#f3e9e2; @apply text-[#714857] rounded-[18px] mb-[4px]; }
+.ms-home .ms-empty p { @apply text-[#6a606c]; }
+.ms-home .ms-title-grid { @apply grid-cols-[repeat(4,minmax(0,1fr))]; @apply gap-[32px_24px]; }
+.ms-home .ms-how { @apply bg-transparent; border-block:1px solid #E6DDD2; border-radius:0; @apply p-[36px_0]; @apply mb-[64px] gap-[32px]; }
+.ms-home .ms-step { border-left:1px solid #E6DDD2; @apply pl-[22px]; }
+.ms-home .ms-step h3 { @apply text-[15px]; }
+.ms-home .ms-step p { @apply text-[13px] leading-[1.7] text-[#6a606c]; }
+.ms-home .ms-faq { @apply pb-[64px]; }
+.ms-home .ms-faq summary:hover { @apply text-[#9b3939]; }
+.ms-home .ms-final { background:#eee3da; @apply text-mugi-plum p-[40px] mb-[64px]; }
+.ms-home .ms-final p:not(.ms-eyebrow) { @apply text-[#62586a]; }
+.ms-footer-brand img { @apply w-[220px]; height:auto; }
+.ms-header :is(a,button,input):focus-visible, .ms-home :is(a,button,input,select,summary):focus-visible, .ms-footer a:focus-visible { outline:3px solid #b64a43; outline-offset:4px; }
+.ms-home .ms-hero :is(a,button,input):focus-visible { outline-color:#ffaaa3; }
+.ms-header,.ms-home,.ms-footer { font-family:Inter,Arial,sans-serif; }
+.ms-home .ms-hero h1,.ms-home .ms-final h2 { font-family:Newsreader,Georgia,serif; @apply font-bold; letter-spacing:-.045em; }
+.ms-home h2,.ms-home h3 { font-family:Inter,Arial,sans-serif; @apply font-semibold; }
+.ms-home .ms-eyebrow,.ms-home .ms-result-count,.ms-home .ms-card-meta { font-family:'JetBrains Mono',Consolas,monospace; font-variant-numeric:tabular-nums; }
+.ms-home .ms-hero { @apply grid-cols-[minmax(0,1.16fr)_minmax(0,.84fr)]; }
+.ms-home .ms-hero h1 { @apply text-[clamp(42px,4.6vw,68px)]; }
+.ms-hero-search { @apply flex items-center gap-[12px] relative; width:min(100%,650px); @apply min-h-[64px]; @apply p-[7px_8px_7px_17px]; @apply bg-mugi-surface text-mugi-plum; border:1px solid #fff8; @apply rounded-[15px]; box-shadow:0 14px 32px #170d2333; }
+.ms-hero-search > svg { flex:none; @apply text-[#6d6172]; }
+.ms-hero-search > input { @apply flex-1 min-w-0 h-[48px] text-[14px]; outline:none; @apply bg-transparent; }
+.ms-hero-search > input::placeholder { @apply text-[#6f6574]; }
+.ms-hero-search > button { @apply flex items-center justify-center gap-[9px]; flex:none; @apply min-h-[48px]; @apply p-[0_18px]; @apply text-mugi-plum bg-mugi-coral rounded-[10px] text-[14px] font-semibold; transition:background .18s; }
+.ms-hero-search > button:hover { background:#ff8c83; }
+.ms-home .ms-title-grid:not(.ms-title-grid-all) > :nth-child(n+9) { @apply hidden; }
+.ms-home .ms-title-grid-all > * { @apply block; }
+.ms-home .ms-card-art { @apply aspect-[2/3]; box-shadow:0 8px 22px #2b223a10; }
+.ms-home .ms-title-card { transition:transform .2s; }
+.ms-home .ms-title-card:hover { transform:translateY(-4px); }
+.ms-home .ms-empty { @apply m-[12px_0_0]; }
+.ms-discovery-strip { @apply justify-between gap-[10px] bg-mugi-surface; border:1px solid #E6DDD2; @apply rounded-[16px] p-[16px]; margin-top:0; }
+.ms-discovery-strip a { @apply border-0 bg-transparent text-[13px]; }
+.ms-footer { @apply bg-mugi-footer; }
+.ms-footer-brand img { @apply w-[240px]; }
+.ms-home .ms-faq { @apply gap-[56px]; }
+.ms-home .ms-faq summary { @apply text-[15px]; transition:color .18s; }
+.ms-theme-button { @apply w-[42px] h-[42px]; flex:none; border:1px solid #E6DDD2; @apply rounded-[12px] grid place-items-center text-mugi-plum bg-mugi-surface; transition:background .18s,color .18s; }
+.ms-theme-button:hover { background:#f2eae1; }
+.ms-theme-button svg:last-child { @apply hidden; }
+.ms-hero-tabs { @apply flex gap-[26px] mt-[28px]; border-bottom:1px solid #ffffff35; }
+.ms-hero-tabs a { @apply flex items-center gap-[9px]; @apply p-[0_0_12px]; border-bottom:3px solid transparent; @apply text-[#eee5ed] text-[14px]; font-weight:650; }
+.ms-hero-tabs a[aria-current] { @apply text-[#ffaaa3] border-mugi-coral; }
+.ms-discovery-strip { @apply flex items-center gap-[10px] flex-wrap; border-block:1px solid #E6DDD2; @apply p-[20px_0]; @apply m-[0_0_50px]; }
+.ms-discovery-strip > span { @apply text-[13px] font-bold; margin-right:auto; }
+.ms-discovery-strip a { @apply min-h-[40px] flex items-center gap-[8px]; @apply p-[8px_12px]; border:1px solid #E6DDD2; @apply rounded-[10px] bg-mugi-surface text-[12px] font-semibold; transition:background .18s,border-color .18s; }
+.ms-discovery-strip a:hover { background:#f0e5dd; @apply border-[#bca6a4]; }
+.ms-dark-mode .ms-site:has(.ms-home) { background:#1f1a27; @apply text-mugi-cream; }
+.ms-dark-mode .ms-header { @apply bg-mugi-footer text-mugi-surface border-[#ffffff20]; }
+.ms-dark-mode .ms-theme-button { background:#3b3146; @apply text-mugi-surface border-[#ffffff2e]; }
+.ms-dark-mode .ms-theme-button svg:first-child { @apply hidden; }
+.ms-dark-mode .ms-theme-button svg:last-child { @apply block; }
+.ms-dark-mode .ms-step p,.ms-dark-mode .ms-section-heading p:not(.ms-eyebrow),.ms-dark-mode .ms-empty p { @apply text-[#d2c8d4]; }
+.ms-dark-mode .ms-home .ms-filter-bar,.ms-dark-mode .ms-home .ms-empty,.ms-dark-mode .ms-discovery-strip a { background:#2b2434; @apply text-mugi-cream border-[#ffffff24]; }
+.ms-dark-mode .ms-home .ms-how,.ms-dark-mode .ms-home .ms-step { @apply border-[#ffffff24]; }
+.ms-dark-mode .ms-home .ms-final { background:#342c3b; @apply text-mugi-cream; }
+.ms-dark-mode .ms-home .ms-final p:not(.ms-eyebrow) { @apply text-[#d2c8d4]; }
+@media(max-width:1050px) {
+  .ms-home .ms-hero { @apply p-[38px] gap-[16px]; }
+  .ms-home .ms-hero h1 { @apply text-[42px]; }
+  .ms-home .ms-final { @apply items-start flex-col; }
+}
+@media(max-width:760px) {
+  .ms-brand img { @apply w-[190px] h-[38px]; }
+  .ms-home .ms-hero { @apply grid-cols-[1fr]; @apply p-[32px_26px_24px]; @apply mt-[20px] gap-[24px]; }
+  .ms-home .ms-hero h1 { @apply text-[clamp(38px,7vw,52px)]; }
+  .ms-home .ms-title-grid { @apply grid-cols-[repeat(2,minmax(0,1fr))]; @apply gap-[24px_16px]; }
+  .ms-home .ms-catalogue { @apply p-[40px_0]; }
+  .ms-home .ms-how { @apply p-[28px_0]; @apply mb-[42px]; }
+  .ms-home .ms-faq { @apply pb-[42px]; }
+  .ms-home .ms-final { @apply p-[28px] mb-[42px]; }
+  .ms-discovery-strip > span { flex-basis:100%; }
+  .ms-discovery-strip a { flex:1 1 calc(50% - 10px); }
+}
+@media(max-width:480px) {
+  .ms-home .ms-hero { @apply p-[30px_22px_20px]; @apply rounded-[18px]; }
+  .ms-home .ms-hero .ms-eyebrow { @apply text-[8px]; letter-spacing:.09em; }
+  .ms-home .ms-hero h1 { @apply text-[38px]; }
+  .ms-home .ms-hero-description { @apply text-[14px]; @apply m-[20px_0]; }
+  .ms-home .ms-search-large { @apply pl-[10px] gap-[6px]; }
+  .ms-home .ms-search-large input { @apply text-[13px]; }
+  .ms-home .ms-search-large button { @apply p-[0_10px]; }
+  .ms-home .ms-search-large button svg { @apply hidden; }
+  .ms-home .ms-step { @apply pl-[44px]; border-left:0; }
+  .ms-home .ms-section-heading { @apply flex-wrap; }
+}
+@media(max-width:760px) { .ms-home .ms-title-grid:not(.ms-title-grid-all) > :nth-child(n+5) { @apply hidden; } .ms-hero-search { @apply flex-wrap p-[10px]; } .ms-hero-search > input { flex-basis:calc(100% - 38px); } .ms-home .ms-hero { @apply grid-cols-[1fr]; } }
+@media(max-width:480px) { .ms-hero-search > button { @apply min-w-[120px]; } .ms-home .ms-hero h1 { @apply text-[42px]; } .ms-discovery-strip { @apply grid; @apply grid-cols-[1fr_1fr]; } .ms-discovery-strip a { @apply min-w-0; @apply p-[10px_8px]; } }
+@media(prefers-reduced-motion:reduce) { .ms-theme-button,.ms-discovery-strip a,.ms-hero-tabs a { transition:none; } }
+.ms-home .ms-hero { @apply relative flex min-h-[510px] items-center bg-mugi-plum; background-image:linear-gradient(90deg,rgba(43,34,58,.97) 0%,rgba(43,34,58,.88) 34%,rgba(43,34,58,.40) 58%,rgba(43,34,58,.05) 100%),url('/mugisub-hero-anime.webp'); background-position:center,right 38%; background-size:cover; }
+.ms-home .ms-hero-copy { width:min(100%,700px); }
+@media(max-width:760px) { .ms-home .ms-hero { @apply min-h-[520px]; background-position:center,right center; } }
+@media(max-width:480px) { .ms-home .ms-hero { @apply min-h-[500px]; background-image:linear-gradient(90deg,rgba(43,34,58,.95),rgba(43,34,58,.70)),url('/mugisub-hero-anime.webp'); background-position:center,right center; } }
+.ms-header-inner { @apply min-h-[82px] justify-between; }
+.ms-brand img { width:auto; @apply h-[37px] max-w-[270px]; }
+.ms-desktop-nav { @apply m-[0_auto]; @apply gap-[8px]; }
+.ms-desktop-nav a { @apply p-[9px_17px]; @apply border-0 rounded-[999px]; background:#ff665b14; @apply text-[15px] font-semibold; }
+.ms-site .ms-desktop-nav a:hover { @apply text-mugi-coral; background:#ff665b1e; }
+.ms-language-control { @apply flex items-center gap-[5px] min-h-[42px]; @apply p-[0_8px]; @apply text-mugi-plum; border:1px solid #E6DDD2; @apply rounded-[10px]; }
+.ms-language-control select { @apply bg-transparent max-w-[76px] text-[13px] font-semibold cursor-pointer; }
+.ms-footer-brand { @apply bg-transparent; padding:0; }
+.ms-footer-brand img { @apply w-[240px]; height:auto; }
+.ms-hero-tabs { @apply gap-[26px] border-0; }
+.ms-hero-tabs a { @apply text-[#dab35f]; border-bottom:2px solid #dab35f; }
+.ms-hero-tabs a[aria-current],.ms-home .ms-hero-tabs a:hover { @apply text-[#dab35f] border-[#dab35f]; }
+.ms-discovery-strip { @apply bg-transparent border-0; border-radius:0; @apply p-[16px_0]; }
+.ms-discovery-strip a,.ms-dark-mode .ms-home .ms-discovery-strip a { @apply bg-transparent border-0; }
+.ms-discovery-strip a svg { @apply text-mugi-coral; }
+.ms-home .ms-step > svg { @apply text-mugi-coral; }
+.ms-home .ms-final { @apply block min-h-[270px]; @apply p-[43px_48px]; background-image:linear-gradient(90deg,#f7f3eb 0%,#f7f3ebf5 34%,#f7f3eb20 75%),url('/mugisub-discovery.jpg'); background-size:cover; background-position:center,right center; }
+.ms-home .ms-final > div { @apply max-w-[530px]; }
+.ms-home .ms-final .ms-button { @apply mt-[22px]; }
+.ms-home-shelves { @apply p-[35px_0_18px]; }
+.ms-poster-shelf { @apply p-[25px_0_36px]; border-bottom:1px solid #E6DDD2; }
+.ms-shelf-heading { @apply flex; align-items:end; @apply justify-between gap-[20px] mb-[20px]; }
+.ms-shelf-heading h2 { @apply text-[clamp(26px,3vw,38px)]; }
+.ms-shelf-heading .ms-eyebrow { @apply text-[#9f4650]; }
+.ms-shelf-actions { @apply flex items-center gap-[9px]; flex:none; }
+.ms-shelf-actions a { @apply flex items-center gap-[5px] mr-[10px] text-[13px] font-semibold; text-decoration:underline; text-underline-offset:4px; }
+.ms-shelf-actions a:hover { @apply text-mugi-coral; }
+.ms-shelf-actions button { @apply grid place-items-center w-[34px] h-[34px]; border:1px solid #E6DDD2; @apply rounded-full text-[24px] leading-[1]; }
+.ms-shelf-actions button:disabled { opacity:.35; @apply cursor-default; }
+.ms-shelf-tabs { @apply flex gap-[20px] mt-[12px] text-[13px] font-semibold; }
+.ms-shelf-tabs a { @apply pb-[5px]; border-bottom:2px solid transparent; }
+.ms-shelf-tabs a:first-child { @apply border-mugi-coral; }
+.ms-shelf-rail { @apply grid; grid-auto-columns:minmax(145px,1fr); grid-auto-flow:column; @apply gap-[18px] overflow-x-auto; scroll-snap-type:x mandatory; scrollbar-width:thin; }
+.ms-shelf-rail .ms-title-card { @apply min-w-0; scroll-snap-align:start; }
+.ms-shelf-rail .ms-card-art { @apply aspect-[2/3] rounded-[12px]; }
+.ms-shelf-rail h3 { @apply m-[10px_0_0]; @apply text-[14px]; }
+.ms-shelf-rail .ms-card-meta { @apply mt-[4px] text-[#6c6270]; }
+.ms-shelf-empty { @apply p-[25px_0]; @apply text-[#6c6270] text-[14px]; }
+.ms-dark-mode .ms-language-control { @apply text-mugi-surface border-[#ffffff30]; }
+.ms-dark-mode .ms-home .ms-final { background-image:linear-gradient(90deg,#2B223A 0%,#2B223Af0 36%,#2B223A30 80%),url('/mugisub-discovery.jpg'); }
+@media(max-width:760px) { .ms-header-inner { @apply min-h-[68px]; } .ms-brand img { @apply h-[31px]; } .ms-shelf-rail { grid-auto-columns:160px; } .ms-shelf-heading { align-items:start; } .ms-home .ms-final { background-image:linear-gradient(90deg,#f7f3ebf5,#f7f3ebaa),url('/mugisub-discovery.jpg'); @apply p-[32px]; } }
+@media(max-width:480px) { .ms-header-inner { @apply gap-[7px] px-[14px]; } .ms-brand img { @apply h-[22px]; } .ms-language-control { @apply min-h-[36px] px-[5px]; } .ms-language-control select { @apply max-w-[48px]; } .ms-theme-button { @apply w-[36px] h-[36px]; } .ms-menu-button { @apply p-[6px]; } .ms-shelf-rail { grid-auto-columns:140px; } .ms-shelf-actions button { @apply hidden; } .ms-shelf-actions a { margin-right:0; } .ms-home .ms-final { @apply p-[28px]; } }
+
+/* Public homepage refinements */
+.ms-header-inner { @apply justify-end gap-[14px]; }
+.ms-brand { margin-right:auto; }
+.ms-desktop-nav { @apply m-[0_9px_0_auto]; @apply gap-[2px]; }
+.ms-desktop-nav a { @apply border-0 bg-transparent text-mugi-plum text-[15px] font-semibold; transition:background-color .18s ease,color .18s ease; }
+.ms-site .ms-desktop-nav a:hover,.ms-site .ms-desktop-nav a:focus-visible { @apply border-0; background:#ff665b1c; @apply text-mugi-coral; }
+.ms-language-control { @apply gap-[7px] min-h-[40px]; @apply p-[0_9px]; border:1px solid transparent; @apply rounded-[999px] bg-transparent cursor-pointer; transition:border-color .18s ease,background-color .18s ease,color .18s ease; }
+.ms-language-control:hover,.ms-language-control:focus-within { @apply border-mugi-plum; }
+.ms-language-control select { @apply w-[65px]; max-width:none; appearance:none; @apply border-0; outline:0; color:inherit; font:500 13px Inter,Arial,sans-serif; @apply cursor-pointer; }
+.ms-site[data-language="ur"] .ms-language-control { @apply text-mugi-surface bg-mugi-footer border-mugi-footer; }
+.ms-language-control select option { @apply text-mugi-plum bg-mugi-surface; }
+.ms-theme-button,.ms-theme-button:hover { @apply w-[40px] h-[40px] border-0 rounded-full bg-transparent text-mugi-plum; }
+.ms-dark-mode .ms-theme-button,.ms-dark-mode .ms-theme-button:hover { @apply border-0 bg-transparent text-mugi-surface; }
+.ms-dark-mode .ms-desktop-nav a { @apply text-mugi-surface; }
+.ms-dark-mode .ms-site .ms-desktop-nav a:hover { @apply text-mugi-coral; background:#ff665b24; }
+.ms-dark-mode .ms-language-control { @apply text-mugi-surface; border-color:transparent; }
+.ms-dark-mode .ms-language-control:hover,.ms-dark-mode .ms-language-control:focus-within { @apply border-mugi-surface; }
+.ms-dark-mode .ms-site[data-language="ur"] .ms-language-control { @apply text-mugi-surface; background:#111016; @apply border-[#111016]; }
+.ms-home .ms-hero { @apply min-h-[445px] py-[43px]; margin-bottom:0; box-shadow:0 12px 28px #2b223a18; }
+.ms-home .ms-hero h1 { font-family:'Playfair Display',Georgia,serif; font-style:italic; @apply font-bold; }
+.ms-home .ms-hero .ms-eyebrow { font-family:Inter,Arial,sans-serif; @apply font-semibold; }
+.ms-home .ms-hero-description { font-family:Inter,Arial,sans-serif; @apply font-normal; }
+.ms-hero-search { @apply min-h-[58px]; @apply p-[5px_6px_5px_16px]; @apply rounded-[999px]; }
+.ms-hero-search > input { @apply h-[44px]; font-family:Inter,Arial,sans-serif; @apply font-normal; }
+.ms-hero-search > button { @apply min-h-[44px] rounded-[999px]; font-family:Inter,Arial,sans-serif; @apply font-semibold; }
+.ms-hero-tabs { @apply mt-[23px] gap-[25px]; }
+.ms-hero-tabs a { @apply text-mugi-surface; border-bottom:2px solid transparent; font-family:Inter,Arial,sans-serif; @apply font-medium; }
+.ms-hero-tabs a[aria-current],.ms-home .ms-hero-tabs a:hover { @apply text-[#dab35f] border-[#dab35f]; }
+.ms-discovery-strip { @apply justify-between; @apply p-[12px_0]; margin:0; }
+.ms-discovery-strip a { @apply font-medium; transition:color .18s ease,transform .18s ease; }
+.ms-discovery-strip a:hover { @apply text-mugi-coral; transform:translateY(-2px); }
+.ms-home-shelves { @apply pt-[12px]; }
+.ms-home .ms-catalogue { @apply pt-[28px]; }
+.ms-home .ms-final { box-shadow:0 9px 25px #2b223a14; }
+.ms-footer-bottom span { @apply text-[12px]; letter-spacing:0; }
+@media(max-width:900px) { .ms-desktop-nav { @apply hidden; } .ms-menu-button { @apply block; } .ms-header-inner { @apply justify-between; } .ms-brand { margin-right:auto; } }
+@media(max-width:760px) { .ms-home .ms-hero { @apply min-h-[450px] py-[34px]; } .ms-hero-search { @apply flex-nowrap; } .ms-hero-search > input { @apply flex-1; } .ms-home .ms-hero h1 { @apply text-[clamp(38px,6vw,50px)]; } }
+@media(max-width:480px) { .ms-header-inner { @apply gap-[5px]; } .ms-brand img { @apply h-[22px]; } .ms-language-control { @apply px-[5px] gap-[3px]; } .ms-language-control select { @apply w-[58px] text-[12px]; } .ms-language-control > svg:first-child { @apply w-[16px]; } .ms-language-control > svg:last-child { @apply w-[13px]; } .ms-theme-button { @apply w-[34px] h-[34px]; } .ms-menu-button { @apply border-0 p-[5px]; } .ms-home .ms-hero { @apply min-h-[440px]; @apply p-[28px_22px]; } .ms-home .ms-hero h1 { @apply text-[clamp(35px,9vw,42px)]; } .ms-hero-search { @apply gap-[7px]; @apply p-[5px_5px_5px_12px]; } .ms-hero-search > input { @apply text-[12px]; } .ms-hero-search > button { @apply min-w-0; @apply p-[0_12px]; @apply text-[12px]; } .ms-hero-search > button svg { @apply w-[14px]; } .ms-discovery-strip { @apply gap-[0_5px]; } .ms-discovery-strip a { @apply p-[8px_2px]; @apply text-[11px]; } .ms-footer-bottom span { display:inline; } }
+@media(max-width:360px) { .ms-header-inner { @apply px-[9px] gap-[3px]; } .ms-brand img { @apply h-[17px]; } .ms-language-control select { @apply w-[51px]; } .ms-language-control { @apply px-[3px]; } .ms-theme-button { @apply w-[30px]; } .ms-menu-button { @apply p-[3px]; } }
+@media(prefers-reduced-motion:no-preference) {
+  .ms-poster-shelf .ms-title-card { transition:transform .2s ease,box-shadow .2s ease; }
+  .ms-poster-shelf .ms-title-card:hover { transform:translateY(-5px); }
+  .ms-poster-shelf .ms-title-card:hover .ms-card-art { box-shadow:0 14px 28px #2b223a25; }
+  @supports (animation-timeline:view()) {
+    .ms-poster-shelf,.ms-how,.ms-faq,.ms-final { animation:ms-reveal .7s ease both; animation-timeline:view(); animation-range:entry 0% entry 24%; }
+    @keyframes ms-reveal { from { opacity:.75; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  }
+}
+@media(prefers-reduced-motion:reduce) { .ms-home .ms-title-card,.ms-discovery-strip a,.ms-desktop-nav a,.ms-language-control { transition:none; } .ms-home .ms-title-card:hover,.ms-discovery-strip a:hover { transform:none; } }
+/* Visual corrections from the provided screenshots */
+.ms-brand img,.ms-footer-brand img { width:280px; height:39px; object-fit:contain; object-position:left center; }
+.ms-desktop-nav a,.ms-theme-button { outline:1px solid transparent; outline-offset:2px; border-radius:999px; }
+.ms-desktop-nav a:hover,.ms-desktop-nav a:focus-visible,.ms-theme-button:hover,.ms-theme-button:focus-visible { outline-color:#25202D; }
+.ms-hero-tabs a { font-size:16px; font-weight:700; }
+.ms-discovery-strip { border-block:1px solid #E6DDD2; }
+.ms-discovery-strip a { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; }
+.ms-discovery-strip a .ms-discovery-arrow { flex:none; color:#25202D; }
+.ms-discovery-mark { display:none; }
+.ms-home .ms-how { border-top:0; }
+.ms-footer .ms-footer-brand { background:transparent; padding:0; }
+@media(max-width:760px) { .ms-brand img,.ms-footer-brand img { width:220px; height:31px; } .ms-discovery-strip a { gap:6px; } }
+@media(max-width:480px) { .ms-brand img,.ms-footer-brand img { width:170px; height:24px; } }
+/* Match the latest navbar and discovery spacing references. */
+.ms-hero-search > button { color:#FFFDF9; }
+.ms-desktop-nav { margin-right:0; }
+.ms-header-inner { gap:24px; }
+.ms-nav-divider { margin-inline:0; }
+.ms-desktop-nav a:hover,.ms-desktop-nav a:focus-visible { color:#FFFDF9; background:#25202D; outline-color:#25202D; }
+.ms-dark-mode .ms-desktop-nav a:hover,.ms-dark-mode .ms-desktop-nav a:focus-visible { color:#FFFDF9; background:#25202D; outline-color:#FFFDF9; }
+.ms-language-control { width:max-content; gap:7px; padding-inline:8px; border-radius:999px; }
+.ms-language-control select { width:auto; min-width:0; padding:0; }
+.ms-language-control:hover,.ms-language-control:focus-within { border-color:#2B223A; }
+.ms-dark-mode .ms-language-control:hover,.ms-dark-mode .ms-language-control:focus-within { border-color:#FFFDF9; }
+.ms-discovery-strip { margin-top:16px; }
+@media(max-width:480px) { .ms-discovery-strip { margin-top:12px; } }
+/* Refined alignment, focus treatment and motion requested after screenshot review. */
+.ms-discovery-strip { margin-top:28px; margin-bottom:28px; }
+.ms-discovery-strip a { font-weight:700; }
+.ms-site .ms-desktop-nav a:hover,.ms-site .ms-desktop-nav a:focus-visible { color:#FFFDF9; background:#25202D; outline:1px solid #25202D; }
+.ms-dark-mode .ms-site .ms-desktop-nav a:hover,.ms-dark-mode .ms-site .ms-desktop-nav a:focus-visible { color:#FFFDF9; background:#25202D; outline:1px solid #FFFDF9; }
+.ms-language-control select { font-weight:700; }
+.ms-hero-search { width:min(100%,590px); }
+.ms-home .ms-hero::before { background-image:linear-gradient(90deg,#2B223A 0%,#2B223A 23%,#2B223AE8 38%,#2B223A3D 70%,#2B223A12 100%),url('/mugisub-hero-anime.webp'); }
+.ms-home .ms-hero-copy > * { animation:ms-hero-enter .72s cubic-bezier(.2,.7,.2,1) both; }
+.ms-home .ms-hero-copy > :nth-child(2) { animation-delay:.08s; }
+.ms-home .ms-hero-copy > :nth-child(3) { animation-delay:.15s; }
+.ms-home .ms-hero-copy > :nth-child(4) { animation-delay:.22s; }
+.ms-home .ms-hero-copy > :nth-child(5) { animation-delay:.29s; }
+.ms-home .ms-hero h1 { text-shadow:0 0 26px #f7e9f433; }
+.ms-home .ms-hero-tabs a { transition:transform .2s ease,color .2s ease,border-color .2s ease; }
+.ms-home .ms-hero-tabs a:hover { transform:translateY(-2px); }
+.ms-home .ms-hero-search > button { transition:transform .2s ease,box-shadow .2s ease,background-color .2s ease; }
+.ms-home .ms-hero-search > button:hover { transform:translateY(-2px); box-shadow:0 7px 18px #ff665b55; }
+.ms-home .ms-title-card { transition:transform .22s ease,filter .22s ease; }
+.ms-home .ms-title-card:hover { transform:translateY(-5px); filter:drop-shadow(0 10px 15px #2b223a20); }
+@keyframes ms-hero-enter { from { opacity:0; transform:translateY(12px); filter:blur(7px); } to { opacity:1; transform:translateY(0); filter:blur(0); } }
+@media(max-width:760px) { .ms-home .ms-hero::before { background-image:linear-gradient(90deg,#2B223AF5 0%,#2B223ACC 44%,#2B223A55 78%),url('/mugisub-hero-anime.webp'); } .ms-discovery-strip { margin-block:20px; } .ms-hero-search { width:100%; } }
+@media(prefers-reduced-motion:reduce) { .ms-home .ms-hero-copy > *, .ms-home .ms-hero-tabs a,.ms-home .ms-hero-search > button,.ms-home .ms-title-card { animation:none; transition:none; transform:none; filter:none; } }
+/* Compact top rhythm and smooth section entrances. */
+.ms-home-shelves { padding-top:0; }
+.ms-discovery-strip { margin-top:0; margin-bottom:28px; }
+.ms-home .ms-hero-copy > * { animation-name:ms-hero-rise; filter:none; }
+@keyframes ms-hero-rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+@media(prefers-reduced-motion:no-preference) {
+  .ms-home .ms-final { animation:ms-section-rise .75s cubic-bezier(.2,.7,.2,1) both; animation-timeline:view(); animation-range:entry 0% entry 25%; }
+  .ms-home > .ms-how,.ms-home > .ms-faq,.ms-home > .ms-final { animation:ms-section-rise .75s cubic-bezier(.2,.7,.2,1) both; animation-timeline:view(); animation-range:entry 0% entry 25%; }
+  .ms-home-shelves > .ms-poster-shelf { animation:ms-section-rise .65s ease both; animation-timeline:view(); animation-range:entry 0% entry 22%; }
+  .ms-discovery-strip { animation:ms-section-rise .55s ease both; }
+  @keyframes ms-section-rise { from { opacity:.55; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+}
+@media(prefers-reduced-motion:reduce) { .ms-home .ms-hero-copy > * { animation:none; opacity:1; transform:none; filter:none; } }
+/* Reveal each homepage section as it enters the viewport during scrolling. */
+@media(prefers-reduced-motion:no-preference) {
+  @supports (animation-timeline:view()) {
+    .ms-home > .ms-discovery-strip,
+    .ms-home > .ms-home-shelves > .ms-poster-shelf,
+    .ms-home > .ms-catalogue,
+    .ms-home > .ms-how,
+    .ms-home > .ms-faq,
+    .ms-home > .ms-final {
+      animation:ms-scroll-reveal .65s cubic-bezier(.2,.7,.2,1) both;
+      animation-timeline:view();
+      animation-range:entry 0% entry 28%;
+    }
+    @keyframes ms-scroll-reveal {
+      from { opacity:.45; translate:0 18px; }
+      to { opacity:1; translate:0 0; }
+    }
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ms-home > .ms-discovery-strip,
+  .ms-home > .ms-home-shelves > .ms-poster-shelf,
+  .ms-home > .ms-catalogue,
+  .ms-home > .ms-how,
+  .ms-home > .ms-faq,
+  .ms-home > .ms-final { animation:none; opacity:1; translate:none; }
+}
+/* Keep the discovery row clearly below the hero with balanced whitespace. */
+.ms-home .ms-discovery-strip { margin-top:32px !important; margin-bottom:28px !important; }
+@media(max-width:760px) { .ms-home .ms-discovery-strip { margin-top:24px !important; margin-bottom:22px !important; } }

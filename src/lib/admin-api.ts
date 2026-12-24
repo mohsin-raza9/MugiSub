@@ -107,7 +107,7 @@ const subtitleFields = z.strictObject({
   fileSizeKb: count.nullable().optional(),
 });
 
-export const subtitleCreate = subtitleFields.extend({ fileUrl: subtitleUrl })
+export const subtitleCreate = subtitleFields.extend({ fileUrl: subtitleUrl.optional() })
   .refine((input) => Boolean(input.animeId || input.episodeId));
 export const subtitleUpdate = subtitleFields.refine((input) => Object.keys(input).length > 0);
 export const uploadMetadata = subtitleFields.omit({ fileSizeKb: true });

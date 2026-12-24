@@ -7,6 +7,7 @@ export interface AnimeItem {
   status: string;
   releaseDate: string | null;
   image: string | null;
+  media?: { posters: string[]; banners: string[]; thumbnails: string[]; trailers: string[] };
   episodesCount: number | null;
   rating: number | null;
   ratingCount: number;

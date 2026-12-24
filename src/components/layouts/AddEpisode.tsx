@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { PlayCircle, FileText, Layers, X } from 'lucide-react';
 import SubtitleUpload from '../admin/uploads/SubtitleUpload';
-import { deleteFromCloudinary } from '@/utils/upload';
+import { uploadAdminMedia } from '@/utils/admin-media-upload';
+import { cleanupAdminMediaReference } from '@/utils/admin-media-cleanup';
+import { saveEpisodeWithRecovery } from '@/lib/episode-recovery';
 
 // ─── Types ───────────────────────────────────────────────────────────
 type Mode = 'single' | 'bulk';
@@ -17,6 +19,11 @@ interface EpisodeEntry {
   animeId: string;
   seasonId: string;
   subtitleUrl: string | null;
+  subtitleFile?: File | null;
+  subtitleAssetId?: string | null;
+  createdEpisodeId?: string;
+  createdSubtitleId?: string;
+  episodeError?: string;
   subtitlePublicId: string | null;
   subtitleLanguage: string;
   subtitleLanguageName: string;
@@ -104,22 +111,31 @@ const AddEpisode = () => {
     setStep('FORM');
   };
 
+  const recoverEpisode = (item: EpisodeEntry, onProgress?: (value: EpisodeEntry) => void) => saveEpisodeWithRecovery(item, {
+    createEpisode: async value => {
+      const response = await fetch('/api/admin/episode', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...value, subtitleUrl: undefined, subtitleFile: undefined }) });
+      if (!response.ok) throw new Error((await response.json()).error || 'Episode creation failed');
+      return (await response.json()).episode.id;
+    },
+    createSubtitle: async (value, episodeId) => {
+      const response = await fetch('/api/admin/subtitle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ animeId: value.animeId, episodeId, language: value.subtitleLanguage,
+          languageName: value.subtitleLanguageName, format: value.subtitleFormat }) });
+      if (!response.ok) throw new Error('Subtitle record creation failed');
+      return (await response.json()).subtitle.id;
+    },
+    uploadSubtitle: (file, subtitleId) => uploadAdminMedia(file, 'subtitles', subtitleId),
+    onProgress: state => onProgress?.(state as EpisodeEntry),
+  });
+
   // ─── Single Mode Submit ──────────────────────────────────────────
   const handleSingleCommit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const response = await fetch('/api/admin/episode', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry),
-      });
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || 'Failed to create Episode');
-      }
-
+      const recovered = await recoverEpisode(entry, state => setEntry(state));
+      setEntry(recovered);
       console.log('Single Episode Created');
       setIsOpen(false);
       resetState();
@@ -153,54 +169,47 @@ const AddEpisode = () => {
 
   // ─── Bulk Mode: Final Commit ─────────────────────────────────────
   const handleBulkCommit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    
-    // Add current entry to the array + commit all
-    const finalPayload = [...bulkEntries, { ...entry }];
-    
-    try {
-      const response = await fetch('/api/admin/episode/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(finalPayload),
-      });
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || 'Failed to create Bulk Episodes');
+    e.preventDefault(); setIsSubmitting(true);
+    const items = [...bulkEntries, { ...entry }];
+    let updated = [...items];
+    for (let index = 0; index < items.length; index++) {
+      try {
+        const recovered = await recoverEpisode(items[index], state => {
+          const progress = state as EpisodeEntry;
+          updated = updated.map((value, i) => i === index ? progress : value);
+          if (index < bulkEntries.length) setBulkEntries(current => current.map((value, i) => i === index ? progress : value));
+          else setEntry(progress);
+        }) as EpisodeEntry;
+        updated = updated.map((value, i) => i === index ? recovered : value);
+      } catch (error) {
+        const failed = { ...updated[index], episodeError: error instanceof Error ? error.message : 'Operation failed' };
+        updated = updated.map((value, i) => i === index ? failed : value);
+        if (index < bulkEntries.length) setBulkEntries(current => current.map((value, i) => i === index ? failed : value));
+        else setEntry(failed);
       }
-
-      console.log('Bulk Episodes Created');
-      setIsOpen(false);
-      resetState();
-    } catch (error: any) {
-      console.error('API Error:', error);
-      alert(error.message);
-    } finally {
-      setIsSubmitting(false);
     }
+    const failed = updated.filter(item => item.episodeError || (!item.createdEpisodeId && !item.episodeNumber));
+    if (failed.length) { setBulkEntries(updated.slice(0, -1)); setEntry(updated.at(-1)!); alert(updated.map(item => item.episodeError ? 'Episode ' + item.episodeNumber + ': ' + item.episodeError : 'Episode ' + item.episodeNumber + ': complete').join('\n')); }
+    else { setIsOpen(false); resetState(); }
+    setIsSubmitting(false);
   };
 
   const handleCancel = async () => {
     setIsSubmitting(true);
+    let cleanupFailed = false;
     try {
-      // Delete uncommitted subtitle files from Cloudinary
-      if (entry.subtitlePublicId) {
-        await deleteFromCloudinary(entry.subtitlePublicId);
-      }
+      await cleanupAdminMediaReference({ url: entry.subtitleUrl, publicId: entry.subtitlePublicId, assetId: entry.subtitleAssetId });
       for (const bulkEntry of bulkEntries) {
-        if (bulkEntry.subtitlePublicId) {
-          await deleteFromCloudinary(bulkEntry.subtitlePublicId);
-        }
+        await cleanupAdminMediaReference({ url: bulkEntry.subtitleUrl, publicId: bulkEntry.subtitlePublicId, assetId: bulkEntry.subtitleAssetId });
       }
     } catch (error) {
-      console.error("Error deleting subtitles on cancel", error);
+      console.error("Error queuing subtitle cleanup on cancel", error);
+      cleanupFailed = true;
+      alert('Media cleanup could not be queued. Retry before closing this form.');
     } finally {
       setIsSubmitting(false);
-      setIsOpen(false);
-      resetState();
     }
+    if (!cleanupFailed) { setIsOpen(false); resetState(); }
   };
 
   const resetState = () => {
@@ -396,11 +405,13 @@ const AddEpisode = () => {
 
                     <div className={`${!entry.animeId ? 'opacity-50 pointer-events-none' : ''}`}>
                       <SubtitleUpload
+                        onFileSelected={file => updateEntry({ subtitleFile: file })}
                         folderName={folderName}
                         currentUrl={entry.subtitleUrl}
                         currentPublicId={entry.subtitlePublicId}
-                        onUpload={(url, id) => updateEntry({ subtitleUrl: url, subtitlePublicId: id })}
-                        onRemove={() => updateEntry({ subtitleUrl: null, subtitlePublicId: null })}
+                        currentAssetId={entry.subtitleAssetId}
+                        onUpload={(url, id, asset) => updateEntry({ subtitleUrl: url, subtitlePublicId: id, subtitleAssetId: asset?.assetId ?? null })}
+                        onRemove={() => updateEntry({ subtitleUrl: null, subtitlePublicId: null, subtitleAssetId: null })}
                       />
                       <div className="grid grid-cols-2 gap-3 mt-2">
                         <div>

@@ -1,25 +1,27 @@
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useEffect, useRef, useState, Suspense } from 'react';
 import { authClient } from "@/lib/auth-client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, AlertCircle, RefreshCw, Mail } from "lucide-react";
+import { CheckCircle2, AlertCircle, RefreshCw, ArrowRight } from "lucide-react";
 import Link from 'next/link';
+import AuthPageLayout from '@/components/AuthPageLayout';
+import { getSafeInternalRedirect } from '@/lib/safe-redirect';
 
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
+  const callbackURL = getSafeInternalRedirect(searchParams.get("callbackURL"), typeof window === 'undefined' ? 'http://localhost:3000' : window.location.origin);
 
-  const [status, setStatus] = useState<"verifying" | "success" | "error" | "already_verified">("verifying");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [status, setStatus] = useState<"verifying" | "success" | "error" | "already_verified">(token ? "verifying" : "error");
+  const [errorMessage, setErrorMessage] = useState(token ? "" : "Missing verification token. Please check your email link and try again.");
+  const verificationStarted = useRef(false);
 
   useEffect(() => {
-    if (!token) {
-      setStatus("error");
-      setErrorMessage("Missing verification token. Please check your email link and try again.");
-      return;
-    }
+    if (verificationStarted.current) return;
+    verificationStarted.current = true;
+    if (!token) return;
 
     authClient.verifyEmail({
       query: { token },
@@ -27,9 +29,10 @@ function VerifyEmailContent() {
       .then((res) => {
         if (res.error) {
           const msg = res.error.message || "";
-          if (msg.toLowerCase().includes("already") || msg.toLowerCase().includes("used")) {
+          const code = res.error.code || "";
+          if (code.includes("ALREADY_VERIFIED") || msg.toLowerCase().includes("already") || msg.toLowerCase().includes("used")) {
             setStatus("already_verified");
-          } else if (msg.toLowerCase().includes("expired")) {
+          } else if (code.includes("TOKEN_EXPIRED") || msg.toLowerCase().includes("expired")) {
             setStatus("error");
             setErrorMessage("Your verification link has expired. Please request a new one from your account settings.");
           } else {
@@ -38,31 +41,28 @@ function VerifyEmailContent() {
           }
         } else {
           setStatus("success");
-          setTimeout(() => {
-            router.push("/");
-          }, 3000);
+          router.replace(callbackURL);
+          router.refresh();
         }
       })
       .catch((err: any) => {
         setStatus("error");
         setErrorMessage(err?.message || "An unexpected error occurred during verification.");
       });
-  }, [token, router]);
+  }, [token, callbackURL, router]);
 
   return (
-    <div className="min-h-screen bg-[#cfd1d4] flex items-center justify-center p-4">
-      <div className="w-full max-w-[420px] bg-[#bdbfc3] rounded-md shadow-xl overflow-hidden border border-[#999]">
-        <div className="bg-[#2b2f3d] text-white p-3 font-bold uppercase text-[14px] flex items-center gap-2">
-          <Mail size={16} />
-          <span>Email Verification</span>
+    <AuthPageLayout>
+        <div className="mugi-auth-heading">
+          <p className="mugi-auth-eyebrow">ACCOUNT SECURITY</p>
+          <h1>Email verification</h1>
         </div>
-
-        <div className="p-6 flex flex-col items-center text-center gap-4">
+        <div className="mugi-auth-result">
           {status === "verifying" && (
             <>
-              <RefreshCw size={40} className="text-blue-700 animate-spin" />
-              <h2 className="text-[18px] font-bold text-black">Verifying Your Email...</h2>
-              <p className="text-[13px] text-slate-700">
+              <RefreshCw size={36} className="mugi-auth-status-icon animate-spin" />
+              <h2>Verifying your email…</h2>
+              <p>
                 Please wait while we verify your email address.
               </p>
             </>
@@ -70,73 +70,63 @@ function VerifyEmailContent() {
 
           {status === "success" && (
             <>
-              <CheckCircle2 size={40} className="text-emerald-700" />
-              <h2 className="text-[18px] font-bold text-black">Email Verified!</h2>
-              <p className="text-[13px] text-black">
-                Your email address has been successfully verified. Welcome to MugiSub!
+              <CheckCircle2 size={36} className="mugi-auth-status-icon is-success" />
+              <h2>Email verified</h2>
+              <p>
+                Your email address has been confirmed. Your session is being established.
               </p>
-              <p className="text-[12px] text-slate-600">Redirecting to home page in 3 seconds...</p>
               <Link
-                href="/"
-                className="bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-2 px-6 font-bold text-[13px] transition-colors border border-[#2b2f3d]"
+                href={callbackURL}
+                className="mugi-auth-primary"
               >
-                Go to Home
+                Continue <ArrowRight size={16} />
               </Link>
             </>
           )}
 
           {status === "already_verified" && (
             <>
-              <CheckCircle2 size={40} className="text-blue-700" />
-              <h2 className="text-[18px] font-bold text-black">Already Verified</h2>
-              <p className="text-[13px] text-black">
-                Your email address has already been verified. You can log in normally.
-              </p>
+              <CheckCircle2 size={36} className="mugi-auth-status-icon is-success" />
+              <h2>Email already verified</h2>
+              <p>You can continue to the requested page or sign in again.</p>
               <Link
-                href="/auth"
-                className="bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-2 px-6 font-bold text-[13px] transition-colors border border-[#2b2f3d]"
+                href={callbackURL}
+                className="mugi-auth-primary"
               >
-                Go to Login
+                Continue <ArrowRight size={16} />
               </Link>
             </>
           )}
 
           {status === "error" && (
             <>
-              <AlertCircle size={40} className="text-red-700" />
-              <h2 className="text-[18px] font-bold text-black">Verification Failed</h2>
-              <p className="text-[13px] text-black">{errorMessage}</p>
-              <div className="flex gap-2">
+              <AlertCircle size={36} className="mugi-auth-status-icon is-error" />
+              <h2>Verification link unavailable</h2>
+              <p>{errorMessage}</p>
+              <div className="mugi-auth-actions">
                 <Link
-                  href="/"
-                  className="bg-transparent hover:bg-black/10 text-black py-2 px-4 font-bold text-[12px] transition-colors border border-black/30"
+                  href={`/auth?redirect=${encodeURIComponent(callbackURL)}`}
+                  className="mugi-auth-primary"
                 >
-                  Home
-                </Link>
-                <Link
-                  href="/auth"
-                  className="bg-[#2b2f3d] hover:bg-[#3d4357] text-white py-2 px-4 font-bold text-[12px] transition-colors border border-[#2b2f3d]"
-                >
-                  Log In
+                  Sign in or request a new link
                 </Link>
               </div>
             </>
           )}
         </div>
-      </div>
-    </div>
+    </AuthPageLayout>
   );
 }
 
 export default function VerifyEmailPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#cfd1d4] flex items-center justify-center">
-        <div className="flex items-center gap-2 text-slate-700 font-semibold">
+      <AuthPageLayout>
+        <div className="mugi-auth-result">
           <RefreshCw size={16} className="animate-spin" />
-          Loading...
+          Loading verification…
         </div>
-      </div>
+      </AuthPageLayout>
     }>
       <VerifyEmailContent />
     </Suspense>

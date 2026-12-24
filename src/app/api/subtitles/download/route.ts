@@ -1,19 +1,22 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { publicSubtitleWhere } from '@/lib/public-catalogue';
+import { publicSubtitleWhere, validPublicId } from '@/lib/public-catalogue';
+import { subtitleDeliveryUrl } from '@/lib/subtitle-storage';
+import { resolveMediaUrl, MediaDeliveryError } from '@/lib/media-delivery';
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const subtitleId = searchParams.get('subtitleId');
 
-    if (!subtitleId) {
-      return new Response('subtitleId is required', { status: 400 });
+    if (!validPublicId(subtitleId)) {
+      return new Response('Invalid subtitleId', { status: 400 });
     }
 
     const subtitle = await prisma.subtitle.findUnique({
       where: { id: subtitleId, ...publicSubtitleWhere },
       include: {
+        mediaAssets: { where: { kind: 'SUBTITLE', retiredAt: null }, select: { provider: true, kind: true, bucket: true, objectKey: true, legacyUrl: true, retiredAt: true }, take: 1 },
         anime: true,
         episode: {
           include: {
@@ -51,14 +54,25 @@ export async function GET(req: Request) {
     const cleanFileName = rawFileName.replace(/[/\\?%*:|"<>\r\n]/g, '_');
     const encodedFileName = encodeURIComponent(cleanFileName);
 
-    // Fetch the file contents from the URL (Cloudinary)
-    const url = new URL(subtitle.fileUrl);
-    if (url.origin !== 'https://res.cloudinary.com' || url.username || url.password) {
-      return new Response('Invalid storage location', { status: 502 });
+    const asset = subtitle.mediaAssets?.[0];
+    if (asset?.provider === 'EXTERNAL') return new Response('Invalid storage location', { status: 502 });
+    let stored: string | null;
+    try { stored = await resolveMediaUrl(asset, subtitle.fileUrl); }
+    catch (error) {
+      if (error instanceof MediaDeliveryError) return new Response('Invalid storage location', { status: 502 });
+      throw error;
     }
-    const delivery = url.pathname.includes('/raw/authenticated/')
-      ? (await import('@/lib/subtitle-storage')).subtitleDeliveryUrl(subtitle.fileUrl)
-      : subtitle.fileUrl;
+    if (!stored) return new Response('File not found', { status: 404 });
+    let delivery = stored;
+    if (!asset || asset.provider === 'CLOUDINARY') {
+      const url = new URL(stored);
+      if (url.origin !== 'https://res.cloudinary.com' || url.username || url.password) {
+        return new Response('Invalid storage location', { status: 502 });
+      }
+      delivery = url.pathname.includes('/raw/authenticated/')
+        ? subtitleDeliveryUrl(stored)
+        : stored;
+    }
     const fileRes = await fetch(delivery, { redirect: 'error', cache: 'no-store' });
     if (!fileRes.ok) {
       return new Response('Failed to retrieve file from storage provider', { status: 502 });
@@ -82,10 +96,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { subtitleId } = body;
+    const subtitleId = body?.subtitleId;
 
-    if (!subtitleId) {
-      return NextResponse.json({ error: 'subtitleId is required' }, { status: 400 });
+    if (!validPublicId(subtitleId)) {
+      return NextResponse.json({ error: 'Invalid subtitleId' }, { status: 400 });
     }
 
     const [updatedSubtitle] = await prisma.subtitle.updateManyAndReturn({

@@ -15,7 +15,10 @@ export async function GET(_req: Request, { params }: Context) {
   try {
     const anime = await prisma.anime.findUnique({
       where: { id: path.data.id },
-      include: { seasons: true, episodes: true },
+      include: {
+        seasons: true, episodes: true,
+        mediaAssets: { where: { kind: 'POSTER', slot: 0, retiredAt: null }, select: { id: true, provider: true } },
+      },
     });
     if (!anime) return NextResponse.json({ error: "Anime not found" }, { status: 404 });
     return adminRead(anime);

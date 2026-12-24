@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { PlusCircle, FileText, X } from "lucide-react";
-import { deleteFromCloudinary } from '@/utils/upload';
+import { cleanupAdminMediaReference } from '@/utils/admin-media-cleanup';
 import ImageUpload from './admin/uploads/ImageUpload';
 import BannerUpload from './admin/uploads/BannerUpload';
 import TrailerUpload from './admin/uploads/TrailerUpload';
@@ -102,17 +102,17 @@ const Form: React.FC<UniversalAddModalProps> = ({ buttonLabel, configs }) => {
     }
   };
 
-  // Cancel & Cleanup Cloudinary Uploads
+  // Cancel and clean up only provider-owned media.
   const handleCancel = async () => {
-    // DYNAMIC DELETION: Find all keys ending with "PublicId" and delete them
     const publicIdKeys = Object.keys(payload).filter(key => key.endsWith('PublicId'));
-    
-    for (const key of publicIdKeys) {
-      const publicId = payload[key];
-      if (publicId) {
-        await deleteFromCloudinary(publicId);
-        console.log(`Deleted orphan file: ${publicId}`);
+    try {
+      for (const key of publicIdKeys) {
+        const prefix = key.slice(0, -'PublicId'.length);
+        await cleanupAdminMediaReference({ url: payload[`${prefix}Url`], publicId: payload[key], assetId: payload[`${prefix}AssetId`] });
       }
+    } catch {
+      alert('Media cleanup could not be queued. Retry before closing this form.');
+      return;
     }
     handleCloseAndReset();
   };
@@ -174,23 +174,27 @@ const Form: React.FC<UniversalAddModalProps> = ({ buttonLabel, configs }) => {
       case 'image-upload':
         return <ImageUpload key={field.name} folderName={folderName}
           currentUrl={payload[`${field.name}Url`]} currentPublicId={payload[`${field.name}PublicId`]}
-          onUpload={(url, id) => { updatePayload(`${field.name}Url`, url); updatePayload(`${field.name}PublicId`, id); }} 
-          onRemove={() => { updatePayload(`${field.name}Url`, null); updatePayload(`${field.name}PublicId`, null); }} />
+          currentAssetId={payload[`${field.name}AssetId`]}
+          onUpload={(url, id, asset) => { updatePayload(`${field.name}Url`, url); updatePayload(`${field.name}PublicId`, id); updatePayload(`${field.name}AssetId`, asset?.assetId ?? null); }}
+          onRemove={() => { updatePayload(`${field.name}Url`, null); updatePayload(`${field.name}PublicId`, null); updatePayload(`${field.name}AssetId`, null); }} />
       case 'banner-upload':
         return <BannerUpload key={field.name} folderName={folderName}
           currentUrl={payload[`${field.name}Url`]} currentPublicId={payload[`${field.name}PublicId`]}
-          onUpload={(url, id) => { updatePayload(`${field.name}Url`, url); updatePayload(`${field.name}PublicId`, id); }} 
-          onRemove={() => { updatePayload(`${field.name}Url`, null); updatePayload(`${field.name}PublicId`, null); }} />
+          currentAssetId={payload[`${field.name}AssetId`]}
+          onUpload={(url, id, asset) => { updatePayload(`${field.name}Url`, url); updatePayload(`${field.name}PublicId`, id); updatePayload(`${field.name}AssetId`, asset?.assetId ?? null); }}
+          onRemove={() => { updatePayload(`${field.name}Url`, null); updatePayload(`${field.name}PublicId`, null); updatePayload(`${field.name}AssetId`, null); }} />
       case 'trailer-upload':
         return <TrailerUpload key={field.name} folderName={folderName}
           currentUrl={payload[`${field.name}Url`]} currentPublicId={payload[`${field.name}PublicId`]}
-          onUpload={(url, id) => { updatePayload(`${field.name}Url`, url); updatePayload(`${field.name}PublicId`, id); }} 
-          onRemove={() => { updatePayload(`${field.name}Url`, null); updatePayload(`${field.name}PublicId`, null); }} />
+          currentAssetId={payload[`${field.name}AssetId`]}
+          onUpload={(url, id, asset) => { updatePayload(`${field.name}Url`, url); updatePayload(`${field.name}PublicId`, id); updatePayload(`${field.name}AssetId`, asset?.assetId ?? null); }}
+          onRemove={() => { updatePayload(`${field.name}Url`, null); updatePayload(`${field.name}PublicId`, null); updatePayload(`${field.name}AssetId`, null); }} />
       case 'subtitle-upload':
          return <SubtitleUpload key={field.name} folderName={folderName}
           currentUrl={payload[`${field.name}Url`]} currentPublicId={payload[`${field.name}PublicId`]}
-          onUpload={(url, id) => { updatePayload(`${field.name}Url`, url); updatePayload(`${field.name}PublicId`, id); }} 
-          onRemove={() => { updatePayload(`${field.name}Url`, null); updatePayload(`${field.name}PublicId`, null); }} />
+          currentAssetId={payload[`${field.name}AssetId`]}
+          onUpload={(url, id, asset) => { updatePayload(`${field.name}Url`, url); updatePayload(`${field.name}PublicId`, id); updatePayload(`${field.name}AssetId`, asset?.assetId ?? null); }}
+          onRemove={() => { updatePayload(`${field.name}Url`, null); updatePayload(`${field.name}PublicId`, null); updatePayload(`${field.name}AssetId`, null); }} />
       
       default: return null;
     }

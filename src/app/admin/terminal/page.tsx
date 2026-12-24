@@ -102,8 +102,7 @@ export default function AdminTerminalPage() {
 
             {/* Terminal output */}
             <div
-                className="flex-1 overflow-y-auto font-mono text-[11px] space-y-0.5 p-4"
-                style={{ scrollbarWidth: 'thin', scrollbarColor: '#1a5c36 #0d1117' }}
+                className="flex-1 overflow-y-auto font-mono text-[11px] space-y-0.5 p-4 [scrollbar-width:thin] [scrollbar-color:#1a5c36_#0d1117]"
             >
                 {filteredLogs.length === 0 ? (
                     <div className="text-[#4ade80]/40 italic text-center py-10">

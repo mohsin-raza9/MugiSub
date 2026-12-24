@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { publicAnimeWhere, publicSubtitleWhere } from '@/lib/public-catalogue';
+import { publicAnimeWhere, publicSubtitleWhere, validPublicId } from '@/lib/public-catalogue';
 
 // Keep the existing fileUrl contract while enforcing publication on every download.
 function publicFile<T extends { id: string }>(subtitle: T) {
@@ -16,8 +16,8 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const animeId = searchParams.get('animeId');
 
-    if (!animeId) {
-      return NextResponse.json({ error: 'animeId is required' }, { status: 400 });
+    if (!validPublicId(animeId)) {
+      return NextResponse.json({ error: 'Invalid animeId' }, { status: 400 });
     }
 
     const anime = await prisma.anime.findUnique({
@@ -114,20 +114,22 @@ export async function GET(req: Request) {
       }, init);
     }
 
-    // Series (TV) with seasons: return tabbed seasons with their episodes
-    if (type === 'TV' && anime.seasons.length > 0) {
+    const standaloneEpisodes = anime.episodes.filter((ep) => !ep.seasonId);
+
+    // Preserve standalone episodes alongside season groups, without duplicating either.
+    if (anime.seasons.length > 0) {
       return NextResponse.json({
         contentType: 'series',
         seasons: anime.seasons.map((season) => ({
           ...season,
           episodes: season.episodes.map(publicEpisode),
         })),
+        episodes: standaloneEpisodes.map(publicEpisode),
       }, init);
     }
 
     // Drama, OVA, ONA, Special, or TV without seasons: flat episode list
     // Filter episodes that are NOT assigned to a season (standalone)
-    const standaloneEpisodes = anime.episodes.filter((ep) => !ep.seasonId);
 
     return NextResponse.json({
       contentType: 'drama',

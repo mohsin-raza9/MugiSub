@@ -69,7 +69,6 @@ export default function AnimeColumnList({ title, category }: AnimeColumnListProp
               <div key={item.id} className={`${bgClass} flex gap-2 p-1.5 border-b border-[#999]/30 last:border-b-0 overflow-hidden`}>
                 {/* Left-aligned poster image */}
                 <div className="w-[50px] h-[70px] shrink-0 border border-[#999]/40 bg-gray-300">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={item.image || "https://images.unsplash.com/photo-1541562232579-512a21360020?w=150&q=80"} alt={item.titleRomaji} className="w-full h-full object-cover" />
                 </div>
                 {/* Data Container */}

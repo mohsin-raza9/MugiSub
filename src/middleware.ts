@@ -1,17 +1,22 @@
 import { canAccessAdmin } from "@/lib/admin-permissions";
+import { getSafeInternalRedirect } from "@/lib/safe-redirect";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isAdminPage = pathname.startsWith("/admin");
+  const safeDestination = getSafeInternalRedirect(`${pathname}${request.nextUrl.search}`, request.nextUrl.origin);
+  const loginRedirect = () => {
+    const loginUrl = new URL("/auth", request.url);
+    loginUrl.searchParams.set("redirect", safeDestination);
+    return NextResponse.redirect(loginUrl);
+  };
   const sessionToken =
     request.cookies.get("better-auth.session_token")?.value ||
     request.cookies.get("__Secure-better-auth.session_token")?.value;
 
   if (!sessionToken) {
-    const loginUrl = new URL("/auth", request.url);
-    loginUrl.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(loginUrl);
+    return loginRedirect();
   }
 
   try {
@@ -21,10 +26,10 @@ export async function middleware(request: NextRequest) {
       headers: { cookie: request.headers.get("cookie") || "" },
       cache: "no-store",
     });
-    if (!sessionRes.ok) return NextResponse.redirect(new URL("/auth", request.url));
+    if (!sessionRes.ok) return loginRedirect();
 
     const sessionData = await sessionRes.json();
-    if (!sessionData?.user) return NextResponse.redirect(new URL("/auth", request.url));
+    if (!sessionData?.user) return loginRedirect();
     if (sessionData.user.banned || (isAdminPage && !canAccessAdmin(sessionData.user.role))) {
       return NextResponse.redirect(new URL("/", request.url));
     }
