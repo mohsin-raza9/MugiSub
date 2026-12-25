@@ -1,10 +1,11 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
-import { AlertCircle, Check, CheckCircle2, ChevronDown, FilePlus2, LoaderCircle, Pencil, RefreshCw, Search, Trash2, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, ChevronDown, FilePlus2, LoaderCircle, Pencil, Plus, RefreshCw, Search, Trash2, UploadCloud, X } from 'lucide-react';
 import { uploadAdminMedia } from '@/utils/admin-media-upload';
+import TitleEditorModal from '@/components/admin/ui/TitleEditorModal';
 
-type Category = 'Movie' | 'TV Series' | 'Drama' | 'Anime';
+type Category = string;
 type Episode = { id: string; animeId: string; seasonId: string | null; episodeNumber: number; title: string };
 type Season = { id: string; number: number; title: string | null; episodes: Episode[] };
 type Title = {
@@ -19,6 +20,10 @@ type Subtitle = {
 };
 type SubtitleView = Subtitle & { titleName: string; episodeName: string; category: Category | 'Unmapped'; titlePublished: boolean };
 type EpisodeGroup = { id: string; label: string; episodes: Episode[] };
+type UploadRow = {
+  id: string; language: string; languageName: string; versionLabel: string; file: File | null;
+  verified: boolean; published: boolean; editing: boolean; subtitleId?: string; uploaded?: boolean;
+};
 
 const categories: Category[] = ['Movie', 'TV Series', 'Drama', 'Anime'];
 const pageSize = 25;
@@ -30,6 +35,7 @@ function categoryOf(title: Pick<Title, 'category' | 'type'>): Category | null {
   if (title.category === 'Series') return 'TV Series';
   if (title.category === 'Dramas') return 'Drama';
   if (title.category === 'Anime') return 'Anime';
+  if (title.category) return title.category;
   if (title.type === 'Movie') return 'Movie';
   if (title.type === 'TV') return 'TV Series';
   if (title.type === 'Drama') return 'Drama';
@@ -89,26 +95,25 @@ export default function SubtitleWorkspace() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SubtitleView | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [titleEditorOpen, setTitleEditorOpen] = useState(false);
 
   const [category, setCategory] = useState<Category | ''>('');
   const [titleSearch, setTitleSearch] = useState('');
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [selectedTitleId, setSelectedTitleId] = useState('');
   const [seasonGroupId, setSeasonGroupId] = useState('');
   const [selectedEpisodeId, setSelectedEpisodeId] = useState('');
-  const [language, setLanguage] = useState('');
-  const [languageName, setLanguageName] = useState('');
-  const [versionLabel, setVersionLabel] = useState('');
-  const [verified, setVerified] = useState(false);
-  const [publishAfterUpload, setPublishAfterUpload] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [fileInputKey, setFileInputKey] = useState(0);
+  const [uploadRows, setUploadRows] = useState<UploadRow[]>([{ id: 'subtitle-row-1', language: '', languageName: '', versionLabel: '', file: null, verified: false, published: false, editing: true }]);
+  const [nextRowId, setNextRowId] = useState(2);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [removingUploadRow, setRemovingUploadRow] = useState<string | null>(null);
 
   const selectedTitle = titles.find((title) => title.id === selectedTitleId) || null;
   const groups = selectedTitle ? episodeGroups(selectedTitle) : [];
   const selectedGroup = groups.find((group) => group.id === seasonGroupId) || null;
   const isMovie = selectedTitle?.type === 'Movie';
+  const uploadCategories = [...new Set([...categories, ...titles.map(categoryOf).filter((value): value is string => Boolean(value))])];
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -140,8 +145,10 @@ export default function SubtitleWorkspace() {
           titlePublished: Boolean(title?.isPublished),
         };
       }));
+      return loadedTitles;
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load subtitles and catalogue titles.');
+      return [] as Title[];
     } finally {
       setLoading(false);
     }
@@ -172,10 +179,10 @@ export default function SubtitleWorkspace() {
   function chooseCategory(next: Category | '') {
     setCategory(next);
     setTitleSearch('');
+    setSuggestionsOpen(false);
     setSelectedTitleId('');
     setSeasonGroupId('');
     setSelectedEpisodeId('');
-    setPublishAfterUpload(false);
   }
 
   function chooseTitle(id: string) {
@@ -183,77 +190,120 @@ export default function SubtitleWorkspace() {
     const nextGroups = title ? episodeGroups(title) : [];
     setSelectedTitleId(id);
     setTitleSearch(title?.title || '');
+    setSuggestionsOpen(false);
     setSeasonGroupId(nextGroups[0]?.id || '');
     setSelectedEpisodeId('');
-    setPublishAfterUpload(false);
+  }
+
+  function updateUploadRow(id: string, update: Partial<UploadRow>) {
+    setUploadRows((rows) => rows.map((row) => row.id === id ? { ...row, ...update } : row));
+  }
+
+  function addUploadRow() {
+    const id = `subtitle-row-${nextRowId}`;
+    setNextRowId((current) => current + 1);
+    setUploadRows((rows) => [...rows, { id, language: '', languageName: '', versionLabel: '', file: null, verified: false, published: false, editing: true }]);
+  }
+
+  async function removeUploadRow(row: UploadRow) {
+    if (row.subtitleId) {
+      if (!window.confirm('Delete this saved unpublished subtitle draft?')) return;
+      setRemovingUploadRow(row.id);
+      try {
+        await readResponse(await fetch(`/api/admin/subtitle/${encodeURIComponent(row.subtitleId)}`, { method: 'DELETE' }));
+        window.dispatchEvent(new Event('mugisub-catalogue-invalidated'));
+        await loadData();
+      } catch (error) {
+        setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Could not delete the saved subtitle draft.' });
+        setRemovingUploadRow(null);
+        return;
+      }
+      setRemovingUploadRow(null);
+    }
+    setUploadRows((rows) => rows.filter((item) => item.id !== row.id));
+  }
+
+  async function handleTitleSaved(id?: string) {
+    setTitleEditorOpen(false);
+    const refreshedTitles = await loadData();
+    const created = id ? refreshedTitles.find((title) => title.id === id) : null;
+    if (!created) return;
+    const nextCategory = categoryOf(created) || '';
+    setCategory(nextCategory);
+    setTitleSearch(created.title);
+    setSelectedTitleId(created.id);
+    setSeasonGroupId(episodeGroups(created)[0]?.id || '');
+    setSelectedEpisodeId('');
+    setShowUpload(true);
   }
 
   async function submitUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (uploading || !selectedTitle || !file) return;
-    if (!category || !language.trim() || !languageName.trim()) {
-      setNotice({ kind: 'error', text: 'Choose a category and enter both the language code and display name.' });
+    if (uploading || !selectedTitle || !uploadRows.length) return;
+    if (!category) {
+      setNotice({ kind: 'error', text: 'Choose a category before uploading subtitles.' });
       return;
     }
     if (!isMovie && groups.length > 0 && (!seasonGroupId || !selectedEpisodeId)) {
       setNotice({ kind: 'error', text: 'Choose an episode for this episodic title.' });
       return;
     }
-    const extension = file.name.split('.').pop()?.toUpperCase();
-    if (extension !== 'SRT' && extension !== 'ASS' && extension !== 'VTT') {
-      setNotice({ kind: 'error', text: 'Choose an SRT, ASS, or VTT subtitle file.' });
+    const invalidRow = uploadRows.find((row) => !row.language.trim() || !row.languageName.trim() || !row.file || !['SRT', 'ASS', 'VTT'].includes(row.file.name.split('.').pop()?.toUpperCase() || ''));
+    if (invalidRow) {
+      setNotice({ kind: 'error', text: 'Each subtitle row needs a language code, language name, and a supported SRT, ASS, or VTT file.' });
       return;
     }
 
     setUploading(true);
     setUploadProgress(null);
     setNotice(null);
-    let subtitleId = '';
+    const failedRows: string[] = [];
+    const errors: string[] = [];
+    let completed = 0;
     try {
-      const createResponse = await fetch('/api/admin/subtitle', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          animeId: selectedTitle.id,
-          episodeId: !isMovie && groups.length > 0 ? selectedEpisodeId : null,
-          language: language.trim(),
-          languageName: languageName.trim(),
-          format: extension,
-          fileSizeKb: Math.ceil(file.size / 1024),
-          versionLabel: versionLabel.trim() || null,
-          isVerified: false,
-          isPublished: false,
-        }),
-      });
-      const created = await readResponse(createResponse);
-      subtitleId = created.subtitle?.id;
-      if (!subtitleId) throw new Error('Subtitle metadata was created without a record ID.');
-
-      try {
-        await uploadAdminMedia(file, 'subtitles', subtitleId, 0, setUploadProgress);
-      } catch (error) {
-        await loadData();
-        setCategory(''); setTitleSearch(''); setSelectedTitleId(''); setSeasonGroupId(''); setSelectedEpisodeId('');
-        setLanguage(''); setLanguageName(''); setVersionLabel(''); setVerified(false); setPublishAfterUpload(false); setFile(null); setFileInputKey((key) => key + 1);
-        throw new Error(`Draft subtitle ${subtitleId} was saved, but the Neon file upload did not finish: ${error instanceof Error ? error.message : 'Upload failed.'} The draft remains unpublished.`);
-      }
-
-      if (verified || (publishAfterUpload && selectedTitle.isPublished)) {
+      for (const [index, row] of uploadRows.entries()) {
+        const format = row.file!.name.split('.').pop()!.toUpperCase();
+        let subtitleId = row.subtitleId;
         try {
+          if (!subtitleId) {
+            const createResponse = await fetch('/api/admin/subtitle', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                animeId: selectedTitle.id,
+                episodeId: !isMovie && groups.length > 0 ? selectedEpisodeId : null,
+                language: row.language.trim(), languageName: row.languageName.trim(), format,
+                fileSizeKb: Math.ceil(row.file!.size / 1024), versionLabel: row.versionLabel.trim() || null,
+                isVerified: false, isPublished: false,
+              }),
+            });
+            const created = await readResponse(createResponse);
+            subtitleId = created.subtitle?.id;
+            if (!subtitleId) throw new Error('Subtitle metadata was created without a record ID.');
+            updateUploadRow(row.id, { subtitleId });
+          }
+          if (!row.uploaded) {
+            await uploadAdminMedia(row.file!, 'subtitles', subtitleId, 0, (progress) => setUploadProgress(Math.round(((index + progress / 100) / uploadRows.length) * 100)));
+            updateUploadRow(row.id, { uploaded: true });
+          }
           await readResponse(await fetch(`/api/admin/subtitle/${subtitleId}`, {
             method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ isVerified: verified, isPublished: publishAfterUpload && selectedTitle.isPublished }),
+            body: JSON.stringify({ language: row.language.trim(), languageName: row.languageName.trim(), versionLabel: row.versionLabel.trim() || null, isVerified: row.verified, isPublished: row.published && selectedTitle.isPublished }),
           }));
+          completed++;
         } catch (error) {
-          await loadData();
-          setCategory(''); setTitleSearch(''); setSelectedTitleId(''); setSeasonGroupId(''); setSelectedEpisodeId('');
-          setLanguage(''); setLanguageName(''); setVersionLabel(''); setVerified(false); setPublishAfterUpload(false); setFile(null); setFileInputKey((key) => key + 1);
-          throw new Error(`The Neon file uploaded, but subtitle settings could not be saved: ${error instanceof Error ? error.message : 'Update failed.'} Record ${subtitleId} remains available for editing.`);
+          failedRows.push(row.id);
+          errors.push(`${row.languageName || row.language || 'Subtitle row'}: ${error instanceof Error ? error.message : 'Upload failed.'}${subtitleId ? ` Record ${subtitleId} remains available for editing.` : ''}`);
         }
       }
-
-      setNotice({ kind: 'success', text: `Subtitle uploaded${publishAfterUpload && selectedTitle.isPublished ? ' and published' : ' as a draft'} successfully.` });
-      setCategory(''); setTitleSearch(''); setSelectedTitleId(''); setSeasonGroupId(''); setSelectedEpisodeId('');
-      setLanguage(''); setLanguageName(''); setVersionLabel(''); setVerified(false); setPublishAfterUpload(false); setFile(null); setFileInputKey((key) => key + 1);
+      if (failedRows.length) {
+        setUploadRows((rows) => rows.filter((row) => failedRows.includes(row.id)));
+        setNotice({ kind: 'error', text: `${completed} subtitle row${completed === 1 ? '' : 's'} uploaded; ${errors.join(' ')}` });
+      } else {
+        setNotice({ kind: 'success', text: `${completed} subtitle row${completed === 1 ? '' : 's'} uploaded successfully.` });
+        const id = `subtitle-row-${nextRowId}`;
+        setNextRowId((current) => current + 1);
+        setUploadRows([{ id, language: '', languageName: '', versionLabel: '', file: null, verified: false, published: false, editing: true }]);
+      }
       await loadData();
     } catch (error) {
       setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Subtitle upload failed.' });
@@ -293,8 +343,9 @@ export default function SubtitleWorkspace() {
     setDeleting(true);
     try {
       await readResponse(await fetch(`/api/admin/subtitle/${deleteTarget.id}`, { method: 'DELETE' }));
-      setNotice({ kind: 'success', text: 'Unpublished subtitle record deleted.' });
+      setNotice({ kind: 'success', text: 'Subtitle record deleted. Any attached Neon file is queued for cleanup.' });
       setDeleteTarget(null);
+      window.dispatchEvent(new Event('mugisub-catalogue-invalidated'));
       await loadData();
     } catch (error) {
       setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Could not delete subtitle.' });
@@ -322,16 +373,18 @@ export default function SubtitleWorkspace() {
           <StepHeading number="1" title="Choose content" description="Pick a category, then find the existing catalogue title." />
           <div className="grid gap-5 md:grid-cols-2">
           <label className="block text-sm font-medium text-[#554A5E]">Content category
-            <select required value={category} onChange={(event) => chooseCategory(event.target.value as Category | '')} disabled={uploading} className="mt-1.5 block min-h-11 w-full rounded-xl border border-[#E6DDD2] bg-white px-3 text-sm text-[#2B223A] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15"><option value="">Choose a category</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+            <select required value={category} onChange={(event) => chooseCategory(event.target.value)} disabled={uploading} className="mt-1.5 block min-h-11 w-full rounded-xl border border-[#E6DDD2] bg-white px-3 text-sm text-[#2B223A] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15"><option value="">Choose a category</option>{uploadCategories.map((item) => <option key={item} value={item}>{item}</option>)}</select>
           </label>
           <div>
             <label htmlFor="title-search" className="block text-sm font-medium text-[#554A5E]">Search titles</label>
-            <div className="relative mt-1.5"><Search size={16} aria-hidden="true" className="absolute left-3 top-3.5 text-[#8C7B87]" /><input id="title-search" value={titleSearch} onChange={(event) => { setTitleSearch(event.target.value); setSelectedTitleId(''); setSelectedEpisodeId(''); }} disabled={!category || uploading} placeholder={category ? `Search ${category} titles…` : 'Choose a category first'} className="min-h-11 w-full rounded-xl border border-[#E6DDD2] bg-white py-2 pl-9 pr-3 text-sm text-[#2B223A] placeholder:text-[#A0959B] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15 disabled:opacity-60" /></div>
-            {category && <label className="sr-only" htmlFor="title-picker">Select title</label>}
-            {category && <select id="title-picker" size={Math.min(5, Math.max(2, matchingTitles.length + 1))} value={selectedTitleId} onChange={(event) => chooseTitle(event.target.value)} disabled={uploading || matchingTitles.length === 0} className="mt-2 block max-h-44 w-full rounded-xl border border-[#E6DDD2] bg-white p-2 text-sm text-[#2B223A] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15">
-              {matchingTitles.length === 0 ? <option value="">No matching titles in this category</option> : <><option value="">Choose a title</option>{matchingTitles.slice(0, 100).map((title) => <option key={title.id} value={title.id}>{title.title}{title.titleEnglish && title.titleEnglish !== title.title ? ` · ${title.titleEnglish}` : ''} · {title.type} · {title.isPublished ? 'Published' : 'Draft'}</option>)}</>}
-            </select>}
+            <div className="relative mt-1.5"><Search size={16} aria-hidden="true" className="absolute left-3 top-3.5 text-[#8C7B87]" /><input id="title-search" role="combobox" aria-autocomplete="list" aria-expanded={Boolean(suggestionsOpen && titleSearch.trim())} aria-controls="title-suggestions" aria-activedescendant={undefined} value={titleSearch} onFocus={() => setSuggestionsOpen(Boolean(titleSearch.trim()))} onBlur={() => setSuggestionsOpen(false)} onKeyDown={(event) => { if (event.key === 'Escape') setSuggestionsOpen(false); }} onChange={(event) => { const value = event.target.value; setTitleSearch(value); setSuggestionsOpen(Boolean(value.trim())); setSelectedTitleId(''); setSelectedEpisodeId(''); }} disabled={!category || uploading} placeholder={category ? `Search ${category} titles…` : 'Choose a category first'} className="min-h-11 w-full rounded-xl border border-[#E6DDD2] bg-white py-2 pl-9 pr-3 text-sm text-[#2B223A] placeholder:text-[#A0959B] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15 disabled:opacity-60" />
+              {suggestionsOpen && titleSearch.trim() && <ul id="title-suggestions" role="listbox" aria-label="Matching catalogue titles" className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-[#DED4C8] bg-[#FFFDF9] p-1.5 shadow-lg">
+                {matchingTitles.length ? matchingTitles.slice(0, 12).map((title) => <li key={title.id} role="presentation"><button type="button" role="option" aria-selected={selectedTitleId === title.id} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTitle(title.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm text-[#2B223A] hover:bg-[#F1EBE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF665B]"><span className="min-w-0 truncate font-semibold">{title.title}{title.titleEnglish && title.titleEnglish !== title.title ? ` · ${title.titleEnglish}` : ''}</span><span className="shrink-0 text-[11px] text-[#766B7C]">{title.isPublished ? 'Published' : 'Draft'}</span></button></li>) : <li className="px-3 py-3 text-xs text-[#766B7C]" role="option" aria-selected="false">No matching titles</li>}
+              </ul>}
+            </div>
             {category && <p className="mt-1 text-xs text-[#766B7C]">{numberFormat.format(matchingTitles.length)} matching catalogue title{matchingTitles.length === 1 ? '' : 's'}{matchingTitles.length > 100 ? '; narrow the search to see more.' : ''}</p>}
+            {category && matchingTitles.length === 0 && <p className="mt-2 rounded-lg border border-[#E6DDD2] bg-[#F7F3EB] px-3 py-2 text-xs leading-5 text-[#554A5E]" role="status">No existing {category} titles match{titleSearch.trim() ? ` “${titleSearch.trim()}”` : ' this category yet'}. Try another search or choose a different category. Upload is unavailable until you select an existing title.</p>}
+            <button type="button" onClick={() => setTitleEditorOpen(true)} disabled={uploading} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#DED4C8] bg-white px-3 text-sm font-semibold text-[#554A5E] hover:bg-[#F7F3EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF665B]"><Plus size={15} />Create catalogue title</button>
           </div>
         </div>
 
@@ -357,37 +410,48 @@ export default function SubtitleWorkspace() {
         {selectedTitle && isMovie && <p className="rounded-xl bg-[#F7F3EB] p-3 text-sm text-[#766B7C]">Movie subtitles attach directly to the selected title.</p>}
 
         <div className="rounded-2xl border border-[#E6DDD2] bg-[#FCFAF6] p-4 sm:p-5">
-        <StepHeading number={selectedTitle && !isMovie && groups.length > 0 ? '3' : '2'} title="Subtitle details and file" description="Enter the language metadata and choose a validated subtitle file." />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <TextField label="Language code" value={language} onChange={(event) => setLanguage(event.target.value)} maxLength={35} required disabled={uploading} placeholder="en" autoComplete="off" />
-          <TextField label="Language name" value={languageName} onChange={(event) => setLanguageName(event.target.value)} maxLength={100} required disabled={uploading} placeholder="English" autoComplete="off" />
-          <TextField label="Version label (optional)" value={versionLabel} onChange={(event) => setVersionLabel(event.target.value)} maxLength={120} disabled={uploading} placeholder="Director’s cut" />
-          <label className="block text-sm font-medium text-[#554A5E]">Subtitle file
-            <input key={fileInputKey} type="file" accept=".srt,.ass,.vtt" required disabled={uploading} onChange={(event) => setFile(event.target.files?.[0] || null)} className="mt-1.5 block min-h-11 w-full rounded-xl border border-[#E6DDD2] bg-white p-2 text-xs text-[#554A5E] file:mr-2 file:rounded-lg file:border-0 file:bg-[#F1EBE2] file:px-2 file:py-1 file:text-xs file:font-semibold file:text-[#554A5E]" />
-          </label>
+        <StepHeading number={selectedTitle && !isMovie && groups.length > 0 ? '3' : '2'} title="Subtitle languages and files" description="Add one validated subtitle file per language. Files use the existing Neon upload flow." />
+        <div className="space-y-3">
+          {uploadRows.map((row, index) => <div key={row.id} className="rounded-xl border border-[#E6DDD2] bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-[.12em] text-[#8C7B87]">Subtitle {index + 1}</p><div className="flex gap-2"><Button type="button" onClick={() => updateUploadRow(row.id, { editing: !row.editing })} disabled={uploading || removingUploadRow === row.id} aria-label={`${row.editing ? 'Finish editing' : 'Edit'} subtitle row ${index + 1}`}><Pencil size={14} className="mr-1.5" />{row.editing ? 'Done' : 'Edit'}</Button><Button type="button" onClick={() => void removeUploadRow(row)} disabled={uploading || removingUploadRow === row.id} aria-label={`Delete subtitle row ${index + 1}`} className="border-[#E7C8C3] text-[#873F39]"><Trash2 size={14} className="mr-1.5" />{removingUploadRow === row.id ? 'Deleting…' : 'Delete'}</Button></div></div>
+            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                <TextField label="Language code" value={row.language} onChange={(event) => updateUploadRow(row.id, { language: event.target.value })} maxLength={35} required disabled={uploading || !row.editing} placeholder="en" autoComplete="off" />
+                <TextField label="Language name" value={row.languageName} onChange={(event) => updateUploadRow(row.id, { languageName: event.target.value })} maxLength={100} required disabled={uploading || !row.editing} placeholder="English" autoComplete="off" />
+                <TextField label="Version label (optional)" value={row.versionLabel} onChange={(event) => updateUploadRow(row.id, { versionLabel: event.target.value })} maxLength={120} disabled={uploading || !row.editing} placeholder="Director’s cut" />
+              </div>
+              <label className="block min-w-0 text-sm font-medium text-[#554A5E]">Subtitle file
+                <input type="file" accept=".srt,.ass,.vtt" required disabled={uploading || !row.editing} onChange={(event) => updateUploadRow(row.id, { file: event.target.files?.[0] || null, uploaded: false })} className="mt-1.5 block min-h-11 w-full min-w-0 rounded-xl border border-[#E6DDD2] bg-[#FCFAF6] p-2 text-xs text-[#554A5E] file:mr-2 file:rounded-lg file:border-0 file:bg-[#F1EBE2] file:px-2 file:py-1 file:text-xs file:font-semibold file:text-[#554A5E]" />
+              </label>
+            </div>
+            {row.file && <p className="mt-3 flex min-w-0 items-center gap-2 rounded-lg bg-[#FCFAF6] px-3 py-2 text-xs text-[#554A5E]"><CheckCircle2 size={15} className="shrink-0 text-[#48745A]" /><span className="min-w-0 truncate">{row.file.name}</span><span className="ml-auto shrink-0 text-[#766B7C]">{numberFormat.format(row.file.size)} bytes · {row.file.name.split('.').pop()?.toUpperCase()}</span></p>}
+            {row.subtitleId && <p className="mt-2 text-xs text-[#766B7C]">Draft record {row.subtitleId} is saved. Retrying this row will reuse it.</p>}
+            <div className="mt-3 flex flex-col gap-2 rounded-lg bg-[#F7F3EB] p-3 text-xs text-[#554A5E] sm:flex-row sm:gap-5">
+              <label className="flex items-start gap-2"><input type="checkbox" checked={row.verified} onChange={(event) => updateUploadRow(row.id, { verified: event.target.checked })} disabled={uploading || !row.editing} className="mt-0.5 accent-[#745A72]" /><span>Mark verified after upload.</span></label>
+              <label className="flex items-start gap-2"><input type="checkbox" checked={row.published} onChange={(event) => updateUploadRow(row.id, { published: event.target.checked })} disabled={uploading || !row.editing || !selectedTitle?.isPublished} className="mt-0.5 accent-[#745A72]" /><span>Publish after upload{selectedTitle && !selectedTitle.isPublished ? ' (publish the title first)' : ''}.</span></label>
+            </div>
+          </div>)}
         </div>
-        {file && <p className="mt-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs text-[#554A5E]"><CheckCircle2 size={15} className="shrink-0 text-[#48745A]" /> <span className="truncate">{file.name}</span><span className="ml-auto shrink-0 text-[#766B7C]">{numberFormat.format(file.size)} bytes · {file.name.split('.').pop()?.toUpperCase()}</span></p>}
-
-        <div className="flex flex-col gap-3 rounded-xl bg-[#F7F3EB] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-2 text-sm text-[#554A5E]">
-            <label className="flex items-start gap-2"><input type="checkbox" checked={verified} onChange={(event) => setVerified(event.target.checked)} disabled={uploading} className="mt-0.5 accent-[#745A72]" /><span>Mark as verified after the file uploads.</span></label>
-            <label className="flex items-start gap-2"><input type="checkbox" checked={publishAfterUpload} onChange={(event) => setPublishAfterUpload(event.target.checked)} disabled={uploading || !selectedTitle?.isPublished} className="mt-0.5 accent-[#745A72]" /><span>Publish after upload{selectedTitle && !selectedTitle.isPublished ? ' (publish the title first)' : ''}.</span></label>
-          </div>
-          <button type="submit" disabled={uploading || !selectedTitle || !file || (Boolean(selectedTitle && !isMovie && groups.length) && !selectedEpisodeId)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2B223A] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#44334D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF665B] disabled:cursor-not-allowed disabled:opacity-50">
-            {uploading ? <><LoaderCircle size={17} className="animate-spin" />{uploadProgress === null ? 'Saving details…' : uploadProgress >= 100 ? 'Verifying upload…' : `Uploading ${uploadProgress}%`}</> : <><UploadCloud size={17} />Upload subtitle</>}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <Button type="button" onClick={addUploadRow} disabled={uploading} className="border-[#FF665B] bg-[#FF665B] font-semibold text-[#2B223A] hover:bg-[#FF8178]"><Plus size={15} className="mr-1.5" />Add more subtitle</Button>
+          <button type="submit" aria-describedby={!selectedTitle ? 'upload-title-required' : undefined} disabled={uploading || !selectedTitle || !uploadRows.length || (Boolean(selectedTitle && !isMovie && groups.length) && !selectedEpisodeId)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2B223A] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#44334D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF665B] disabled:cursor-not-allowed disabled:opacity-50">
+            {uploading ? <><LoaderCircle size={17} className="animate-spin" />{uploadProgress === null ? 'Saving details…' : uploadProgress >= 100 ? 'Verifying upload…' : `Uploading ${uploadProgress}%`}</> : <><UploadCloud size={17} />Upload subtitles</>}
           </button>
         </div>
+        {!selectedTitle && <p id="upload-title-required" className="text-xs text-[#766B7C]">Select an existing catalogue title before uploading.</p>}
         {uploading && <div className="h-2 overflow-hidden rounded-full bg-[#E6DDD2]" role="progressbar" aria-label="Subtitle upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress ?? 0}><div className="h-full rounded-full bg-[#745A72] transition-[width]" style={{ width: `${uploadProgress ?? 0}%` }} /></div>}
         <p className="mt-4 text-xs leading-5 text-[#766B7C]">SRT, ASS, and VTT files are checked by the existing server and Neon storage validators. The record is created as a draft before file transfer.</p>
         </div>
       </form>
     </section>}
 
+    <TitleEditorModal isOpen={titleEditorOpen} titleId={null} onClose={() => setTitleEditorOpen(false)} onSaved={(id) => void handleTitleSaved(id)} />
+
     <section aria-labelledby="subtitle-list-heading" className="rounded-2xl border border-[#E6DDD2] bg-[#FFFDF9] p-5 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[.14em] text-[#8C7B87]">Library</p><h2 id="subtitle-list-heading" className="mt-1">Subtitle records</h2><p className="mt-2 text-sm text-[#766B7C]">Search, filter, edit, and remove unpublished records.</p></div><Button type="button" onClick={() => void loadData()} disabled={loading}><RefreshCw size={15} className="mr-2 inline" />Refresh</Button></div>
       <div className="mt-5 grid gap-3 rounded-2xl bg-[#F7F3EB] p-3 sm:grid-cols-[minmax(220px,1.5fr)_1fr_1fr] sm:p-4">
         <label className="relative block text-xs font-semibold text-[#766B7C]"><span className="mb-1.5 block">Find a subtitle</span><Search size={15} aria-hidden="true" className="absolute left-3 top-[37px] text-[#8C7B87]" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Title, episode, or version…" className="block min-h-11 w-full rounded-xl border border-[#DED4C8] bg-[#FFFDF9] pl-9 pr-3 text-sm font-normal text-[#2B223A] placeholder:text-[#A0959B] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15" /></label>
-        <label className="block text-xs font-semibold text-[#766B7C]">Category<select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="mt-1.5 block min-h-11 w-full rounded-xl border border-[#DED4C8] bg-[#FFFDF9] px-3 text-sm font-normal text-[#2B223A] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15"><option value="">All categories</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}<option value="Unmapped">Unmapped</option></select></label>
+        <label className="block text-xs font-semibold text-[#766B7C]">Category<select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="mt-1.5 block min-h-11 w-full rounded-xl border border-[#DED4C8] bg-[#FFFDF9] px-3 text-sm font-normal text-[#2B223A] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15"><option value="">All categories</option>{uploadCategories.map((item) => <option key={item} value={item}>{item}</option>)}<option value="Unmapped">Unmapped</option></select></label>
         <label className="block text-xs font-semibold text-[#766B7C]">Language<select value={languageFilter} onChange={(event) => { setLanguageFilter(event.target.value); setPage(1); }} className="mt-1.5 block min-h-11 w-full rounded-xl border border-[#DED4C8] bg-[#FFFDF9] px-3 text-sm font-normal text-[#2B223A] focus:border-[#745A72] focus:outline-none focus:ring-2 focus:ring-[#745A72]/15"><option value="">All languages</option>{languageOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
       </div>
 
@@ -401,7 +465,7 @@ export default function SubtitleWorkspace() {
               <td className="px-4 py-4"><span className="block font-semibold text-[#2B223A]">{subtitle.languageName || subtitle.language}</span><span className="mt-0.5 block text-xs text-[#766B7C]">{subtitle.language}</span></td>
               <td className="px-4 py-4"><div className="flex flex-col items-start gap-1.5"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${subtitle.isPublished ? 'bg-[#EAF0E8] text-[#48745A]' : 'bg-[#F1EBE2] text-[#766B7C]'}`}><span className={`size-1.5 rounded-full ${subtitle.isPublished ? 'bg-[#48745A]' : 'bg-[#A0959B]'}`} />{subtitle.isPublished ? 'Published' : 'Draft'}</span><span className={`inline-flex items-center gap-1 text-xs ${subtitle.isVerified ? 'font-medium text-[#48745A]' : 'text-[#8C7B87]'}`}>{subtitle.isVerified && <Check size={12} aria-hidden="true" />}{subtitle.isVerified ? 'Verified' : 'Not verified'}</span></div></td>
               <td className="px-4 py-4 text-xs text-[#766B7C]"><time dateTime={subtitle.createdAt}>{dateFormat.format(new Date(subtitle.createdAt))}</time></td>
-              <td className="px-4 py-4"><div className="flex justify-end gap-2"><Button type="button" onClick={() => startEdit(subtitle)} aria-label={`Edit ${subtitle.titleName} subtitle`} className="px-2.5"><Pencil size={14} className="mr-1.5" />Edit</Button><Button type="button" onClick={() => setDeleteTarget(subtitle)} disabled={subtitle.isPublished} aria-label={`Delete ${subtitle.titleName} subtitle`} title={subtitle.isPublished ? 'Unpublish before deleting' : 'Delete draft'} className="border-[#E7C8C3] px-2.5 text-[#873F39] hover:bg-[#FFF0ED]"><Trash2 size={14} className="mr-1.5" />Delete</Button></div></td>
+              <td className="px-4 py-4"><div className="flex flex-col items-end gap-1.5"><div className="flex justify-end gap-2"><Button type="button" onClick={() => startEdit(subtitle)} aria-label={`Edit ${subtitle.titleName} subtitle`} className="px-2.5"><Pencil size={14} className="mr-1.5" />Edit</Button><Button type="button" onClick={() => setDeleteTarget(subtitle)} disabled={subtitle.isPublished} aria-label={`Delete ${subtitle.titleName} subtitle`} title={subtitle.isPublished ? 'Unpublish before deleting' : 'Delete draft'} className="border-[#E7C8C3] px-2.5 text-[#873F39] hover:bg-[#FFF0ED]"><Trash2 size={14} className="mr-1.5" />Delete</Button></div>{subtitle.isPublished && <span className="text-right text-[10px] text-[#766B7C]">Unpublish in Edit first</span>}</div></td>
             </tr>
             {editing === subtitle.id && <tr key={`${subtitle.id}-edit`} className="border-t border-[#E6DDD2] bg-[#F7F3EB]"><td colSpan={6} className="px-4 py-4"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <TextField label="Language code" value={editLanguage} onChange={(event) => setEditLanguage(event.target.value)} maxLength={35} />

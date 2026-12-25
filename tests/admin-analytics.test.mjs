@@ -43,6 +43,23 @@ test('weekly and monthly windows use calendar-aligned buckets', () => {
   assert.equal(monthly.end.toISOString(), '2025-07-01T00:00:00.000Z');
 });
 
+test('7, 30 and 90 day windows contain daily login events and distinct-user counts', () => {
+  const now = new Date('2025-06-15T12:00:00.000Z');
+  for (const [range, days] of [['7d', 7], ['30d', 30], ['90d', 90]]) {
+    const window = analytics.loginWindow(range, now);
+    assert.equal((window.end - window.start) / (24 * 60 * 60 * 1000), days);
+    assert.equal((window.start - window.previousStart) / (24 * 60 * 60 * 1000), days);
+    const rows = [
+      { userId: 'user-a', createdAt: new Date('2025-06-15T01:00:00.000Z') },
+      { userId: 'user-a', createdAt: new Date('2025-06-15T02:00:00.000Z') },
+    ];
+    const result = analytics.loginSeries(range, rows, window.start, window.end, window.previousStart);
+    assert.equal(result.buckets.length, days);
+    assert.equal(result.buckets.at(-1).count, 2);
+    assert.equal(result.buckets.at(-1).uniqueUsers, 1);
+  }
+});
+
 test('subtitle category mapping keeps Drama separate from TV Series', () => {
   assert.equal(analytics.subtitleCategory({ category: 'Dramas', type: 'TV' }), 'Drama');
   assert.equal(analytics.subtitleCategory({ category: 'Series', type: 'Drama' }), 'TV Series');

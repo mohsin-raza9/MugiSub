@@ -11,15 +11,17 @@ function loadAdminRoutes(role, { banned = false, impersonated = false, failSessi
   const writes = [];
   const audits = [];
   const calls = [];
+  let userQuery;
   const catalogueRecord = { id: "record-1", animeId: "record-1", role: "User", banned: false };
   let userRecord = { ...catalogueRecord };
   let transactionActive = false;
   let auditAttempts = 0;
   const model = (table) => ({
-    findMany: async () => { calls.push(table); return []; },
+    findMany: async (args) => { calls.push(table); if (table === "user") userQuery = args; return []; },
     findUnique: async ({ where }) => {
       calls.push(table);
       if (table === "user" && where.id === "actor-1") return { role, banned };
+      if (table === "subtitle") return { ...catalogueRecord, isPublished: false, episode: null, mediaAssets: [] };
       return table === "user" ? userRecord : { ...catalogueRecord, mediaAssets: [] };
     },
     count: async () => { calls.push(table); return 0; },
@@ -41,8 +43,9 @@ function loadAdminRoutes(role, { banned = false, impersonated = false, failSessi
     },
     deleteMany: async ({ where }) => { calls.push(table); writes.push(where); return { count: 1 }; },
     delete: async () => { calls.push(table); writes.push(null); return catalogueRecord; },
+    upsert: async ({ create, update }) => { calls.push(table); writes.push({ create, update }); return catalogueRecord; },
   });
-  const prisma = Object.fromEntries(["anime", "season", "episode", "subtitle", "user", "auditLog"].map((table) => [table, model(table)]));
+  const prisma = Object.fromEntries(["anime", "season", "episode", "subtitle", "user", "auditLog", "mediaAsset", "mediaObjectCleanup"].map((table) => [table, model(table)]));
   prisma.$transaction = async (operation) => {
     const previousUser = { ...userRecord };
     const previousAudits = audits.length;
@@ -55,6 +58,8 @@ function loadAdminRoutes(role, { banned = false, impersonated = false, failSessi
     } finally { transactionActive = false; }
   };
   const mocks = {
+    "next/cache": { revalidatePath: () => {} },
+    "@/lib/media-object-lock": { lockMediaObject: async () => {} },
     "next/headers": { headers: async () => sessionHeader },
     "@/lib/auth": {
       auth: { api: { getSession: async ({ headers, query }) => {
@@ -95,7 +100,7 @@ function loadAdminRoutes(role, { banned = false, impersonated = false, failSessi
     return moduleRecord.exports;
   }
 
-  return { load, writes, audits, calls, prisma, getUser: () => userRecord };
+  return { load, writes, audits, calls, prisma, getUser: () => userRecord, getUserQuery: () => userQuery };
 }
 
 const anime = { title: "Fixture movie", type: "movie", status: "finished" };
@@ -174,6 +179,20 @@ test("Invalid parameters and payloads fail before database access", async () => 
   assert.equal(fixture.calls.length, 0);
 });
 
+test("SuperAdmin user search and role filtering use the existing list contract", async () => {
+  const fixture = loadAdminRoutes("SuperAdmin");
+  const response = await invoke(fixture, "users", "GET", undefined, undefined, "?search=Alice&role=Developer");
+  assert.equal(response.status, 200);
+  assert.deepEqual(fixture.getUserQuery().where, {
+    role: "Developer",
+    OR: [
+      { name: { contains: "Alice", mode: "insensitive" } },
+      { username: { contains: "Alice", mode: "insensitive" } },
+      { email: { contains: "Alice", mode: "insensitive" } },
+    ],
+  });
+});
+
 test("User role changes are audited, and self-demotion and self-suspension are denied", async () => {
   const fixture = loadAdminRoutes("SuperAdmin");
   assert.equal((await invoke(fixture, "users", "PATCH", { userId: "actor-1", role: "Developer" })).status, 403);
@@ -227,10 +246,13 @@ test("Titles accept alternate titles, preserve slugs and require classification 
   assert.match(writes[0].slug, /^fixture-movie-[a-f0-9]+$/);
   assert.equal(writes[0].titleJapanese, "Original");
   assert.equal(writes[0].releaseDate.toISOString(), "2022-01-01T00:00:00.000Z");
+  assert.equal((await invoke(fixture, "anime", "POST", { ...anime, category: "Documentary", cardDescription: "A compact card summary." })).status, 201);
+  assert.equal(writes[1].category, "Documentary");
+  assert.equal(writes[1].cardDescription, "A compact card summary.");
   prisma.anime.findUnique = async () => ({ ...writes[0], mediaAssets: [] });
   assert.equal((await invoke(fixture, "anime/[id]", "PATCH", { title: "Renamed", isPublished: false })).status, 200);
-  assert.equal(writes[1].slug, writes[0].slug);
-  assert.equal(writes[1].isPublished, false);
+  assert.equal(writes[2].slug, writes[0].slug);
+  assert.equal(writes[2].isPublished, false);
   prisma.anime.create = async () => { throw Object.assign(new Error(), { code: "P2002" }); };
   assert.equal((await invoke(fixture, "anime", "POST", { ...anime, slug: "taken" })).status, 409);
 });
@@ -245,9 +267,40 @@ test("Reject cross-title associations, unpublished parents and unsafe deletes", 
   assert.equal((await invoke(fixture, "episode", "GET", undefined, "", "?seasonId=bad%2Fid")).status, 400);
   assert.equal(fixture.writes.length, 0);
   for (const model of ["anime", "season", "episode", "subtitle"]) {
-    prisma[model].deleteMany = async () => ({ count: 0 });
-    assert.equal((await invoke(fixture, model + "/[id]", "DELETE")).status, 409);
+    if (model === "subtitle") prisma.subtitle.findUnique = async () => ({ id: "record-1", isPublished: true, mediaAssets: [], animeId: "record-1", episode: null });
+    else prisma[model].deleteMany = async () => ({ count: 0 });
+    const response = await invoke(fixture, model + "/[id]", "DELETE");
+    assert.equal(response.status, 409);
+    if (model === "anime") assert.match((await response.json()).error, /unpublish the title before deleting/i);
+    if (model === "subtitle") assert.match((await response.json()).error, /unpublish.*first/i);
   }
+});
+
+test("Deleting an unpublished subtitle detaches its Neon asset and queues existing cleanup", async () => {
+  const fixture = loadAdminRoutes("Developer");
+  const { prisma } = fixture;
+  const asset = { id: "asset-1", provider: "NEON", bucket: "subtitles", objectKey: "opaque-object-key", retiredAt: null, subtitleId: "record-1" };
+  let deleted = false;
+  prisma.subtitle.findUnique = async () => ({ id: "record-1", isPublished: false, animeId: "title-1", episode: null, mediaAssets: [asset] });
+  prisma.mediaAsset.findUnique = async () => asset;
+  prisma.mediaAsset.updateMany = async ({ where, data }) => {
+    assert.equal(where.id, asset.id);
+    assert.equal(where.subtitleId, "record-1");
+    assert.equal(data.subtitleId, null);
+    assert.ok(data.retiredAt instanceof Date);
+    return { count: 1 };
+  };
+  prisma.mediaObjectCleanup.upsert = async ({ where, create }) => {
+    assert.equal(where.mediaAssetId, asset.id);
+    assert.equal(create.mediaAssetId, asset.id);
+    return { id: "cleanup-1" };
+  };
+  prisma.subtitle.delete = async ({ where }) => { assert.equal(where.id, "record-1"); deleted = true; return {}; };
+
+  const response = await invoke(fixture, "subtitle/[id]", "DELETE");
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).success, true);
+  assert.equal(deleted, true);
 });
 
 test("Subtitle writes retain version, uploader and independent publication/verification flags", async () => {

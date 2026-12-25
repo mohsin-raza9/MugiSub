@@ -19,7 +19,11 @@ const createPrismaClient = () => {
     return new PrismaClient({ adapter: dummyAdapter });
   }
 
-  const pool = new Pool({ connectionString });
+  const pool = new Pool({
+    connectionString,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+  });
   const adapter = new PrismaPg(pool);
   return new PrismaClient({ adapter });
 };

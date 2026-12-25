@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { databaseUnavailableResponse, isTransientDatabaseError } from '@/lib/database-errors';
 import { publicAnimeWhere, publicSubtitleWhere, validPublicId } from '@/lib/public-catalogue';
 
 // Keep the existing fileUrl contract while enforcing publication on every download.
@@ -136,7 +137,8 @@ export async function GET(req: Request) {
       episodes: standaloneEpisodes.map(publicEpisode),
     }, init);
   } catch (error) {
-    console.error('Failed to fetch anime files:', error);
+    if (isTransientDatabaseError(error)) return databaseUnavailableResponse();
+    console.error('Failed to fetch anime files');
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

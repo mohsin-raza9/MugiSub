@@ -6,7 +6,13 @@ import ts from 'typescript';
 function loadRoute(path, prisma, fetchFile = async () => {
   assert.fail('An ineligible file must not reach storage');
 }, signFile = () => assert.fail('An ineligible file must not be signed'), storageFactory = () => assert.fail('An ineligible file must not reach Neon')) {
+  prisma.subtitle ??= { async findMany() { return []; } };
+  prisma.review ??= { async groupBy() { return []; } };
   const imports = { 'next/server': { NextResponse: Response }, '@/lib/prisma': { prisma } };
+  imports['@/lib/database-errors'] = {
+    isTransientDatabaseError: () => false,
+    databaseUnavailableResponse: () => Response.json({ error: 'Service unavailable' }, { status: 503 }),
+  };
   imports['@/lib/subtitle-storage'] = { subtitleDeliveryUrl: signFile };
   imports['@/lib/neon-object-storage'] = { createNeonObjectStorage: storageFactory };
   function load(file) {
@@ -35,10 +41,19 @@ const get = (query) => new Request('http://localhost/?' + query);
 
 test('public catalogue filters every listing feed and both detail IDs by publication', async () => {
   const route = loadRoute('src/app/api/anime/route.ts', {
+    subtitle: { async findMany({ where }) {
+      assert.equal(where.AND[0].isPublished, true);
+      return [
+        { animeId: pub.id, episode: null, language: 'en', languageName: 'English' },
+        { animeId: null, episode: { animeId: pub.id }, language: 'ja', languageName: 'Japanese' },
+        { animeId: pub.id, episode: null, language: 'en', languageName: 'English' },
+      ];
+    } },
     anime: {
       async findMany({ where, orderBy, select }) {
         assert.equal(where.isPublished, true);
         assert.equal(select.subtitle, undefined);
+        assert.equal(select.cardDescription, undefined, 'the configured testing database does not have the pending cardDescription column yet');
         assert.deepEqual(orderBy.at(-1), { id: 'asc' });
         return [pub];
       },
@@ -48,15 +63,36 @@ test('public catalogue filters every listing feed and both detail IDs by publica
       },
     },
   });
-  assert.deepEqual(await (await route.GET(get(''))).json(), [pub]);
+  assert.deepEqual(await (await route.GET(get(''))).json(), [{ ...pub, subtitleLanguages: ['English', 'Japanese'], userRating: null, userRatingCount: 0 }]);
   for (const name of ['current-popular', 'latest', 'popular', 'trending']) {
     const result = await (await route.GET(get('category=' + name))).json();
     assert.deepEqual(result.data.map(({ id }) => id), [pub.id]);
     assert.equal(result.data[0].titleRomaji, pub.title);
+    assert.deepEqual(result.data[0].subtitleLanguages, ['English', 'Japanese']);
   }
   assert.equal((await route.GET(get('category=unknown'))).status, 400);
   assert.equal((await route.GET(get('id=' + draft.id))).status, 404);
-  assert.deepEqual(await (await route.GET(get('id=' + pub.id))).json(), pub);
+  assert.deepEqual(await (await route.GET(get('id=' + pub.id))).json(), { ...pub, userRating: null, userRatingCount: 0 });
+});
+
+test('public title cards and detail expose only real MugiSub review aggregates', async () => {
+  const route = loadRoute('src/app/api/anime/route.ts', {
+    review: { async groupBy({ by, where }) {
+      assert.deepEqual(by, ['animeId']);
+      assert.deepEqual(where, { animeId: { in: [pub.id] } });
+      return [{ animeId: pub.id, _avg: { rating: 8.666 }, _count: { _all: 3 } }];
+    } },
+    anime: {
+      async findMany() { return [pub]; },
+      async findUnique() { return pub; },
+    },
+  });
+  const listing = await (await route.GET(get(''))).json();
+  assert.equal(listing[0].userRating, 8.7);
+  assert.equal(listing[0].userRatingCount, 3);
+  const detail = await (await route.GET(get('id=' + pub.id))).json();
+  assert.equal(detail.userRating, 8.7);
+  assert.equal(detail.userRatingCount, 3);
 });
 
 test('subtitle discovery guards the title and direct, standalone and season subtitle lists', async () => {
