@@ -123,7 +123,8 @@ export default function AdminAnalyticsDashboard() {
           }
         } else setUsers([]);
       } catch (cause) {
-        if (isCurrent() && !isAbortError(cause)) setError(cause instanceof Error ? cause.message : 'Could not load the admin overview.');
+        if (!isCurrent() || controller.signal.aborted || isAbortError(cause)) return;
+        setError(cause instanceof Error ? cause.message : 'Could not load the admin overview.');
       } finally {
         if (isCurrent()) setLoading(false);
       }
@@ -131,7 +132,7 @@ export default function AdminAnalyticsDashboard() {
     void load();
     return () => {
       current = false;
-      if (!controller.signal.aborted) controller.abort(new DOMException('Overview request superseded', 'AbortError'));
+      if (!controller.signal.aborted) controller.abort();
     };
   }, [isSuperAdmin, range, refreshKey]);
 
