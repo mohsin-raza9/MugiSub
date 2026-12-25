@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { adminApiError, CatalogueError, adminRead, adminRecordParams, animeUpdate, badAdminInput, parseAdminBody } from "@/lib/admin-api";
 import { updateTitle } from "@/lib/admin-titles";
 import { prisma } from "@/lib/prisma";
@@ -61,8 +62,10 @@ export async function DELETE(_req: Request, { params }: Context) {
           subtitle: { none: {} }, characters: { none: {} }, tags: { none: {} },
           reviews: { none: {} }, newsAnimes: { none: {} } },
       });
-      if (!removed.count) throw new CatalogueError("Unpublish and remove linked records first", 409);
+      if (!removed.count) throw new CatalogueError("This title still has linked records or is published. Remove its seasons, episodes, subtitles, reviews, or other related records, then unpublish the title before deleting it.", 409);
     }, { isolationLevel: "Serializable" });
+    revalidatePath("/");
+    revalidatePath(`/anime/${id}`);
     return NextResponse.json({ success: true });
   } catch (error) {
     return adminApiError(error, "Failed to delete Anime record");

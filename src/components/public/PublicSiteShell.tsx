@@ -6,6 +6,7 @@ import { createContext, useEffect, useId, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Globe, LayoutDashboard, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import { getSafeInternalRedirect } from '@/lib/safe-redirect';
+import { useAnimeStore } from '@/store/animeStore';
 
 export const categories = ['Anime', 'Movies', 'Dramas', 'Series'] as const;
 export const PublicLanguageContext = createContext<'en' | 'ur'>('en');
@@ -25,6 +26,7 @@ export default function PublicSiteShell({ children, legacy }: { children: React.
   const searchParams = useSearchParams();
   const router = useRouter();
   const { data: session, isPending: sessionPending } = authClient.useSession();
+  const refreshCatalogue = useAnimeStore((state) => state.fetchAnimes);
   const isPublic = pathname === '/' || pathname.startsWith('/anime/');
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<'en' | 'ur'>('en');
@@ -35,6 +37,11 @@ export default function PublicSiteShell({ children, legacy }: { children: React.
   useEffect(() => { const saved = localStorage.getItem('mugisub-public-language'); if (saved === 'ur') queueMicrotask(() => setLanguage('ur')); }, []);
   useEffect(() => { if (!isPublic) return; document.documentElement.lang = language; document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr'; localStorage.setItem('mugisub-public-language', language); return () => { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }; }, [isPublic, language]);
   useEffect(() => { document.documentElement.classList.toggle('ms-dark-mode', isPublic && dark); return () => document.documentElement.classList.remove('ms-dark-mode'); }, [isPublic, dark]);
+  useEffect(() => {
+    const refresh = () => { void refreshCatalogue(); };
+    window.addEventListener('mugisub-catalogue-invalidated', refresh);
+    return () => window.removeEventListener('mugisub-catalogue-invalidated', refresh);
+  }, [refreshCatalogue]);
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };

@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
   previewFeatures = ["partialIndexes"]
 }
 
@@ -41,36 +41,36 @@ model User {
 }
 
 model Session {
-  id             String    @id @default(uuid())
+  id             String   @id @default(uuid())
   expiresAt      DateTime
-  token          String    @unique
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
   ipAddress      String?
   userAgent      String?
   userId         String
   impersonatedBy String?
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
 
 model Account {
-  id           String    @id @default(uuid())
-  accountId    String
-  providerId   String
-  userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accessToken  String?
-  refreshToken String?
-  idToken      String?
-  expiresAt    DateTime?
+  id                    String    @id @default(uuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  expiresAt             DateTime?
   accessTokenExpiresAt  DateTime?
   refreshTokenExpiresAt DateTime?
-  scope        String?
-  password     String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   @@index([userId])
 }
@@ -136,22 +136,16 @@ enum AnimeStatus {
   Upcoming
 }
 
-enum MediaCategory {
-  Anime
-  Movies
-  Dramas
-  Series
-}
-
 model Anime {
   id              String      @id @default(uuid())
   title           String
-  slug            String?       @unique
-  category        MediaCategory?
+  slug            String?     @unique
+  category        String?
   titleEnglish    String?
   titleJapanese   String?
-  isPublished     Boolean       @default(false)
+  isPublished     Boolean     @default(false)
   description     String?
+  cardDescription String?
   type            AnimeType
   status          AnimeStatus
   image           String?
@@ -165,13 +159,13 @@ model Anime {
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
-  episodes   Episode[]
-  characters AnimeCast[]
-  tags       AnimeTag[]
-  subtitle   Subtitle[]
-  seasons    Season[]
-  reviews    Review[]
-  newsAnimes NewsAnime[]
+  episodes    Episode[]
+  characters  AnimeCast[]
+  tags        AnimeTag[]
+  subtitle    Subtitle[]
+  seasons     Season[]
+  reviews     Review[]
+  newsAnimes  NewsAnime[]
   mediaAssets MediaAsset[]
 
   @@index([status])
@@ -232,9 +226,9 @@ model Subtitle {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
-  episode    Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
-  anime      Anime?   @relation(fields: [animeId], references: [id], onDelete: Cascade)
-  uploadedBy User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  episode     Episode?     @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  anime       Anime?       @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  uploadedBy  User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   mediaAssets MediaAsset[]
 
   @@index([episodeId])
@@ -242,7 +236,6 @@ model Subtitle {
   @@index([language])
   @@index([uploadedById])
 }
-
 
 model Character {
   id     String  @id @default(uuid())
@@ -394,8 +387,8 @@ model MediaAsset {
   createdAt    DateTime        @default(now())
   retiredAt    DateTime?
 
-  anime        Anime?               @relation(fields: [animeId], references: [id], onDelete: Restrict)
-  subtitle     Subtitle?            @relation(fields: [subtitleId], references: [id], onDelete: Restrict)
+  anime        Anime?              @relation(fields: [animeId], references: [id], onDelete: Restrict)
+  subtitle     Subtitle?           @relation(fields: [subtitleId], references: [id], onDelete: Restrict)
   uploadIntent MediaUploadIntent?
   cleanup      MediaObjectCleanup?
 

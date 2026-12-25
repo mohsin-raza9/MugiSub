@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { publicAnimeWhere, validPublicId } from '@/lib/public-catalogue';
+import { publicAnimeWhere, publicSubtitleWhere, validPublicId } from '@/lib/public-catalogue';
 import { publicTitleMediaUrl } from '@/lib/media-delivery';
+import { databaseUnavailableResponse, isTransientDatabaseError } from '@/lib/database-errors';
 
 const select = {
   id: true,
   slug: true,
   title: true,
   description: true,
+  // This column is from a pending admin-metadata migration on the configured testing branch.
+  // Keep the public catalogue query compatible until that migration is applied.
   type: true,
   status: true,
   category: true,
@@ -38,6 +41,21 @@ function publicMedia<T extends { id: string; image?: string | null; mediaAssets?
   };
 }
 
+async function withUserRatings<T extends { id: string }>(titles: T[]) {
+  if (!titles.length) return titles.map((title) => ({ ...title, userRating: null, userRatingCount: 0 }));
+  const ratings = await prisma.review.groupBy({
+    by: ['animeId'],
+    where: { animeId: { in: titles.map(({ id }) => id) } },
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  const ratingByTitle = new Map(ratings.map((rating) => [rating.animeId, {
+    userRating: rating._avg.rating === null ? null : Math.round(rating._avg.rating * 10) / 10,
+    userRatingCount: rating._count._all,
+  }]));
+  return titles.map((title) => ({ ...title, ...ratingByTitle.get(title.id) ?? { userRating: null, userRatingCount: 0 } }));
+}
+
 const feeds: Record<string, { where?: Prisma.AnimeWhereInput; orderBy: Prisma.AnimeOrderByWithRelationInput }> = {
   'current-popular': { where: { status: 'Airing' }, orderBy: { popularityScore: 'desc' } },
   latest: { orderBy: { createdAt: 'desc' } },
@@ -57,7 +75,7 @@ export async function GET(req: Request) {
 
       const anime = await prisma.anime.findUnique({ where: { id, ...publicAnimeWhere }, select });
       if (!anime) return NextResponse.json({ error: 'Anime not found' }, { ...init, status: 404 });
-      return NextResponse.json(publicMedia(anime), init);
+      return NextResponse.json((await withUserRatings([publicMedia(anime)]))[0], init);
     }
 
     if (category !== null && !Object.hasOwn(feeds, category)) {
@@ -70,12 +88,52 @@ export async function GET(req: Request) {
       select,
     });
 
+    const titleIds = anime.map((item) => item.id);
+    const [subtitleRows, ratings] = await Promise.all([
+      titleIds.length ? prisma.subtitle.findMany({
+        where: {
+          AND: [publicSubtitleWhere, {
+            OR: [
+              { animeId: { in: titleIds } },
+              { episode: { animeId: { in: titleIds } } },
+            ],
+          }],
+        },
+        select: { animeId: true, language: true, languageName: true, episode: { select: { animeId: true } } },
+      }) : Promise.resolve([]),
+      titleIds.length ? prisma.review.groupBy({
+        by: ['animeId'],
+        where: { animeId: { in: titleIds } },
+        _avg: { rating: true },
+        _count: { _all: true },
+      }) : Promise.resolve([]),
+    ]);
+    const languagesByTitle = new Map<string, Set<string>>();
+    for (const subtitle of subtitleRows) {
+      const ownerId = subtitle.animeId || subtitle.episode?.animeId;
+      const language = subtitle.languageName || subtitle.language;
+      if (!ownerId || !language) continue;
+      const languages = languagesByTitle.get(ownerId) ?? new Set<string>();
+      languages.add(language);
+      languagesByTitle.set(ownerId, languages);
+    }
+    const ratingByTitle = new Map(ratings.map((rating) => [rating.animeId, {
+      userRating: rating._avg.rating === null ? null : Math.round(rating._avg.rating * 10) / 10,
+      userRatingCount: rating._count._all,
+    }]));
+    const titlesWithSubtitleLanguages = anime.map((item) => ({
+      ...publicMedia(item),
+      subtitleLanguages: [...(languagesByTitle.get(item.id) ?? [])],
+      ...ratingByTitle.get(item.id) ?? { userRating: null, userRatingCount: 0 },
+    }));
+
     // Preserve the existing home column component's expected response shape.
     return NextResponse.json(category ? {
-      data: anime.map((item) => ({ ...publicMedia(item), titleRomaji: item.title, airDate: item.releaseDate })),
-    } : anime.map(publicMedia), init);
+      data: titlesWithSubtitleLanguages.map((item) => ({ ...item, titleRomaji: item.title, airDate: item.releaseDate })),
+    } : titlesWithSubtitleLanguages, init);
   } catch (error) {
-    console.error('Failed to read public catalogue:', error);
+    if (isTransientDatabaseError(error)) return databaseUnavailableResponse();
+    console.error('Failed to read public catalogue');
     return NextResponse.json({ error: 'Internal server error' }, { ...init, status: 500 });
   }
 }

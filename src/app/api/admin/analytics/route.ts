@@ -4,6 +4,7 @@ import { loginSeries, loginWindow, subtitleCategory, subtitleOwnerCategoryWhere,
 import { publicSubtitleWhere } from '@/lib/public-catalogue';
 import { prisma } from '@/lib/prisma';
 import { requireAdminRole } from '@/lib/server-auth';
+import { databaseUnavailableResponse, isTransientDatabaseError } from '@/lib/database-errors';
 
 const categories: SubtitleCategory[] = ['Movie', 'TV Series', 'Drama', 'Anime'];
 const responseInit = { headers: { 'Cache-Control': 'private, no-store' } };
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   if (errorResponse) return errorResponse;
 
   const requestedRange = new URL(req.url).searchParams.get('range') ?? 'daily';
-  if (!['daily', 'weekly', 'monthly'].includes(requestedRange)) {
+  if (!['daily', 'weekly', 'monthly', '7d', '30d', '90d'].includes(requestedRange)) {
     return NextResponse.json({ error: 'Invalid analytics range' }, { status: 400, headers: responseInit.headers });
   }
   const range = requestedRange as AnalyticsRange;
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
     const subtitleWhere: Prisma.SubtitleWhereInput = {
       AND: [publicSubtitleWhere, { isPublished: true }],
     };
-    const [totalUsers, totalLoginEvents, loginEvents, publishedSubtitles, ...categoryCounts] = await Promise.all([
+    const [totalUsers, totalLoginEvents, loginEvents, currentNewUsers, previousNewUsers, publishedSubtitles, ...categoryCounts] = await Promise.all([
       prisma.user.count(),
       prisma.auditLog.count({ where: { action: 'AUTH_LOGIN_SUCCESS' } }),
       prisma.auditLog.findMany({
@@ -42,6 +43,8 @@ export async function GET(req: Request) {
         select: { userId: true, createdAt: true },
         orderBy: { createdAt: 'asc' },
       }),
+      prisma.user.count({ where: { createdAt: { gte: start, lt: end } } }),
+      prisma.user.count({ where: { createdAt: { gte: previousStart, lt: start } } }),
       prisma.subtitle.count({ where: subtitleWhere }),
       ...categories.map((category) => prisma.subtitle.count({
         where: {
@@ -91,6 +94,7 @@ export async function GET(req: Request) {
         current: periodComparison(series.currentEvents, series.previousEvents),
         uniqueUsers: periodComparison(series.uniqueUsers, series.previousUniqueUsers),
       },
+      newUsers: periodComparison(currentNewUsers, previousNewUsers),
       publishedSubtitles: {
         total: publishedSubtitles,
         categories: categoryTotals,
@@ -100,7 +104,11 @@ export async function GET(req: Request) {
       trackingNote: 'Login events are recorded when Better Auth creates a session. Tracking is best effort and has no historical backfill.',
     }, responseInit);
   } catch (error) {
-    console.error('Failed to load admin analytics:', error);
+    if (isTransientDatabaseError(error)) {
+      console.error('Failed to load admin analytics: database temporarily unavailable');
+      return databaseUnavailableResponse();
+    }
+    console.error('Failed to load admin analytics');
     return NextResponse.json({ error: 'Analytics are temporarily unavailable' }, { status: 500, headers: responseInit.headers });
   }
 }

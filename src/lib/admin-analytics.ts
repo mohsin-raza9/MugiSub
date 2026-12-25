@@ -1,9 +1,9 @@
-import type { AnimeType, MediaCategory, Prisma } from '@prisma/client';
+import type { AnimeType, Prisma } from '@prisma/client';
 
 export type SubtitleCategory = 'Movie' | 'TV Series' | 'Drama' | 'Anime';
 
 type TitleCategorySource = {
-  category: MediaCategory | null;
+  category: string | null;
   type: AnimeType;
 };
 
@@ -52,10 +52,10 @@ export function subtitleOwnerCategoryWhere(category: SubtitleCategory): Prisma.S
   };
 }
 
-export type AnalyticsRange = 'daily' | 'weekly' | 'monthly';
+export type AnalyticsRange = 'daily' | 'weekly' | 'monthly' | '7d' | '30d' | '90d';
 
 export type LoginEvent = { userId: string | null; createdAt: Date };
-export type LoginBucket = { key: string; label: string; count: number };
+export type LoginBucket = { key: string; label: string; count: number; uniqueUsers: number };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const addDays = (date: Date, days: number) => new Date(date.getTime() + days * DAY_MS);
@@ -81,7 +81,7 @@ function makeBuckets(range: AnalyticsRange, start: Date, count: number): LoginBu
     const label = range === 'monthly'
       ? new Intl.DateTimeFormat('en', { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(date)
       : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date);
-    return { key, label, count: 0 };
+    return { key, label, count: 0, uniqueUsers: 0 };
   });
 }
 
@@ -95,9 +95,12 @@ function bucketKey(range: AnalyticsRange, date: Date) {
 }
 
 export function loginSeries(range: AnalyticsRange, rows: LoginEvent[], start: Date, end: Date, previousStart: Date) {
-  const count = range === 'daily' ? 30 : 12;
-  const buckets = makeBuckets(range, start, count);
+  const isCustomDaily = range === '7d' || range === '30d' || range === '90d';
+  const bucketRange: AnalyticsRange = isCustomDaily ? 'daily' : range;
+  const count = range === '7d' ? 7 : range === '30d' || range === 'daily' ? 30 : range === '90d' ? 90 : 12;
+  const buckets = makeBuckets(bucketRange, start, count);
   const byKey = new Map(buckets.map((bucket) => [bucket.key, bucket]));
+  const usersByKey = new Map<string, Set<string>>();
   const currentUsers = new Set<string>();
   const previousUsers = new Set<string>();
   let currentEvents = 0;
@@ -107,13 +110,22 @@ export function loginSeries(range: AnalyticsRange, rows: LoginEvent[], start: Da
     if (row.createdAt >= start && row.createdAt < end) {
       currentEvents += 1;
       if (row.userId) currentUsers.add(row.userId);
-      const bucket = byKey.get(bucketKey(range, row.createdAt));
-      if (bucket) bucket.count += 1;
+      const bucket = byKey.get(bucketKey(bucketRange, row.createdAt));
+      if (bucket) {
+        bucket.count += 1;
+        if (row.userId) {
+          const users = usersByKey.get(bucket.key) ?? new Set<string>();
+          users.add(row.userId);
+          usersByKey.set(bucket.key, users);
+        }
+      }
     } else if (row.createdAt >= previousStart && row.createdAt < start) {
       previousEvents += 1;
       if (row.userId) previousUsers.add(row.userId);
     }
   }
+
+  for (const bucket of buckets) bucket.uniqueUsers = usersByKey.get(bucket.key)?.size ?? 0;
 
   return {
     buckets,
@@ -126,6 +138,11 @@ export function loginSeries(range: AnalyticsRange, rows: LoginEvent[], start: Da
 
 export function loginWindow(range: AnalyticsRange, now: Date) {
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  if (range === '7d' || range === '30d' || range === '90d') {
+    const days = Number.parseInt(range, 10);
+    const start = addDays(today, -(days - 1));
+    return { start, end: addDays(today, 1), previousStart: addDays(start, -days) };
+  }
   if (range === 'daily') {
     const start = addDays(today, -29);
     return { start, end: addDays(today, 1), previousStart: addDays(start, -30) };

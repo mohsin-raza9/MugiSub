@@ -12,6 +12,7 @@ interface ConfirmModalProps {
   onConfirm: () => void;
   onCancel: () => void;
   isLoading?: boolean;
+  error?: string | null;
 }
 
 export default function ConfirmModal({
@@ -23,40 +24,43 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
   isLoading = false,
+  error,
 }: ConfirmModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-[#bdbfc3] border-2 border-[#787b80] w-full max-w-md shadow-[4px_4px_0px_rgba(0,0,0,0.6)] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B223A]/55 p-4 backdrop-blur-sm">
+      <div className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#E6DDD2] bg-[#FFFDF9] shadow-[0_24px_80px_rgba(43,34,58,.25)]">
         {/* Header */}
-        <div className="bg-[#2a3243] text-white font-mono font-bold uppercase tracking-wide px-4 py-3 text-xs border-b-2 border-[#1a202c] flex justify-between items-center">
+        <div className="flex items-center justify-between border-b border-[#44334D] bg-[#2B223A] px-4 py-3 text-xs font-bold uppercase tracking-wide text-[#FFFDF9]">
           <div className="flex items-center gap-2">
-            <AlertTriangle size={16} className="text-yellow-400" />
+            <AlertTriangle size={16} className="text-[#FF8178]" />
             <span>{title}</span>
           </div>
           <button
             type="button"
             onClick={onCancel}
             disabled={isLoading}
-            className="hover:text-red-400 font-bold cursor-pointer disabled:opacity-50 transition-colors"
+            aria-label="Close confirmation"
+            className="grid size-8 place-items-center rounded-lg text-white/75 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-5">
-          <p className="text-sm text-[#222735] font-mono leading-relaxed">{message}</p>
+        <div className="bg-[#FFFDF9] p-5">
+          <p className="text-sm leading-relaxed text-[#554A5E]">{message}</p>
+          {error && <p role="alert" className="mt-3 rounded-lg border border-[#E7C8C3] bg-[#FFF0ED] px-3 py-2 text-xs font-sans font-medium leading-5 text-[#873F39]">{error}</p>}
         </div>
 
         {/* Footer */}
-        <div className="flex gap-3 px-5 pb-5">
+        <div className="flex flex-col-reverse gap-2 border-t border-[#E6DDD2] bg-[#FCFAF6] px-5 py-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onCancel}
             disabled={isLoading}
-            className="flex-1 py-2 border-2 border-[#8c8f94] bg-[#caccce] hover:bg-[#b8babb] text-xs font-mono font-bold text-[#222735] cursor-pointer disabled:opacity-50 transition-colors shadow-[2px_2px_0px_rgba(0,0,0,0.3)]"
+            className="min-h-10 rounded-xl border border-[#DED4C8] bg-white px-4 text-sm font-semibold text-[#554A5E] transition-colors hover:bg-[#F1EBE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF665B] disabled:opacity-50 sm:min-w-28"
           >
             {cancelText}
           </button>
@@ -64,7 +68,7 @@ export default function ConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={isLoading}
-            className="flex-1 py-2 bg-[#b91c1c] hover:bg-[#dc2626] text-white text-xs font-mono font-bold border-2 border-[#7f1d1d] cursor-pointer disabled:opacity-50 transition-colors shadow-[2px_2px_0px_rgba(0,0,0,0.3)]"
+            className="min-h-10 rounded-xl bg-[#A34E49] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#873F39] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF665B] disabled:opacity-50 sm:min-w-28"
           >
             {isLoading ? 'Processing...' : confirmText}
           </button>

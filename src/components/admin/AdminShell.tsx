@@ -2,14 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Clapperboard, Users, TerminalSquare, LogOut, Captions } from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, Captions } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 
 const links = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
-  { href: '/admin/anime', label: 'Titles', icon: Clapperboard },
   { href: '/admin/subtitles', label: 'Subtitles', icon: Captions },
-  { href: '/admin/terminal', label: 'Terminal', icon: TerminalSquare },
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
@@ -26,9 +24,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const pageLabel = currentPage?.label || 'Workspace';
   return <div className="admin-shell min-h-screen bg-[#F7F3EB] text-[#2B223A] lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
     <aside className="admin-sidebar border-b border-[#E6DDD2] bg-[#FFFDF9] p-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
-      <Link href="/admin" className="admin-brand mb-8 flex items-center gap-3" aria-label="MugiSub admin home">
-        <img src="/logo-small.svg" alt="MugiSub" className="h-9 w-auto" />
-        <span className="rounded-full bg-[#F7F3EB] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[#6A606C]">ADMIN</span>
+      <Link href="/admin" className="admin-brand mb-8 flex w-full min-w-0 max-w-full flex-nowrap items-center justify-between gap-3" aria-label="MugiSub admin home">
+        <img src="/logo-small.svg" alt="MugiSub" className="h-9 w-auto min-w-0 max-w-[calc(100%-4rem)] shrink" />
+        <span className="shrink-0 rounded-full bg-[#F7F3EB] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[#6A606C]">ADMIN</span>
       </Link>
       <p className="mb-3 px-3 text-[10px] font-bold tracking-[.16em] text-[#8C7B87]">WORKSPACE</p>
       <nav className="admin-nav flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible" aria-label="Admin navigation">

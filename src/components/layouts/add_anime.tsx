@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { PlusCircle, Film, MonitorPlay, FilePlay, X, ChevronRight, CheckCircle2 } from "lucide-react";
 import ImageUpload from '../admin/uploads/ImageUpload';
 import BannerUpload from '../admin/uploads/BannerUpload';
-import TrailerUpload from '../admin/uploads/TrailerUpload';
 import ThumbnailUpload from '../admin/uploads/ThumbnailUpload';
 import SubtitleUpload from '../admin/uploads/SubtitleUpload';
 import { uploadAdminMedia } from '@/utils/admin-media-upload';
@@ -418,7 +417,6 @@ const AddAnime = () => {
                       <ImageUpload ownerId={draftId ?? undefined} folderName={folderName} currentUrl={payload.imageUrl} currentPublicId={payload.imagePublicId} currentAssetId={payload.imageAssetId} onUpload={(url, id, asset) => updatePayload({ imageUrl: url, imagePublicId: id, imageAssetId: asset?.assetId ?? null })} onRemove={() => updatePayload({ imageUrl: null, imagePublicId: null, imageAssetId: null })} />
                       <BannerUpload ownerId={draftId ?? undefined} currentUrl={payload.bannerUrl} currentPublicId={payload.bannerPublicId} currentAssetId={payload.bannerAssetId} onUpload={(url, id, asset) => updatePayload({ bannerUrl: url, bannerPublicId: id, bannerAssetId: asset?.assetId ?? null })} onRemove={() => updatePayload({ bannerUrl: null, bannerPublicId: null, bannerAssetId: null })} />
                       <ThumbnailUpload ownerId={draftId ?? undefined} currentUrl={payload.thumbnailUrl} currentPublicId={payload.thumbnailPublicId} currentAssetId={payload.thumbnailAssetId} onUpload={(url, id, asset) => updatePayload({ thumbnailUrl: url, thumbnailPublicId: id, thumbnailAssetId: asset?.assetId ?? null })} onRemove={() => updatePayload({ thumbnailUrl: null, thumbnailPublicId: null, thumbnailAssetId: null })} />
-                      <TrailerUpload ownerId={draftId ?? undefined} currentUrl={payload.trailerUrl} currentPublicId={payload.trailerPublicId} currentAssetId={payload.trailerAssetId} onUpload={(url, id, asset) => updatePayload({ trailerUrl: url, trailerPublicId: id, trailerAssetId: asset?.assetId ?? null })} onRemove={() => updatePayload({ trailerUrl: null, trailerPublicId: null, trailerAssetId: null })} />
                     </div>
                   </div>
                 </div>

@@ -1,6 +1,7 @@
-import { AnimeStatus, AnimeType, MediaCategory, Role, SubtitleFormat } from "@prisma/client";
+import { AnimeStatus, AnimeType, Role, SubtitleFormat } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { databaseUnavailableResponse, isTransientDatabaseError } from "@/lib/database-errors";
 
 const recordId = z.string().max(128).regex(/^[A-Za-z0-9_-]+$/);
 const nullableId = z.union([recordId, z.literal(""), z.null()]).transform((id) => id || null);
@@ -49,12 +50,13 @@ export const animeFields = z.object({
   titleEnglish: nullableText(500).optional(),
   titleJapanese: nullableText(500).optional(),
   slug: z.string().trim().min(1).max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
-  category: z.enum(MediaCategory).nullable().optional(),
+  category: nullableText(80).optional(),
   isPublished: z.boolean().optional(),
   releaseYear: numberInput.pipe(z.number().int().min(1000).max(9999)).optional(),
   type: animeType,
   status: animeStatus,
   description: nullableText(20000).optional(),
+  cardDescription: nullableText(2000).optional(),
   imageUrl: imageUrl.optional(),
   episodesCount: count.nullable().optional(),
   releaseDate: date.optional(),
@@ -147,6 +149,10 @@ export class CatalogueError extends Error {
 }
 
 export function adminApiError(error: unknown, message: string, duplicateMessage?: string) {
+  if (isTransientDatabaseError(error)) {
+    console.error(`${message}: database temporarily unavailable`);
+    return databaseUnavailableResponse();
+  }
   if (error instanceof CatalogueError) return NextResponse.json({ error: error.message }, { status: error.status });
   if (error && typeof error === "object" && "code" in error) {
     if (error.code === "P2002" && duplicateMessage) return badAdminInput(duplicateMessage);

@@ -29,15 +29,19 @@ export async function GET(req: Request) {
   try {
     const animeList = query.data.select === "true"
       ? await prisma.anime.findMany({
-          select: { id: true, title: true, type: true },
+          select: { id: true, title: true, type: true, category: true },
           orderBy: { createdAt: "desc" },
         })
       : await prisma.anime.findMany({
           orderBy: { createdAt: "desc" },
-          include: {
-            tags: { include: { tag: true } },
-            seasons: { include: { episodes: true }, orderBy: { number: "asc" } },
-            episodes: { where: { seasonId: null }, orderBy: { episodeNumber: "asc" } },
+          select: {
+            id: true, title: true, slug: true, category: true, titleEnglish: true, titleJapanese: true,
+            isPublished: true, description: true, type: true, status: true, image: true, episodesCount: true,
+            releaseDate: true, ratingCount: true, popularityScore: true, trendingScore: true, viewsCount: true,
+            likesCount: true, createdAt: true, updatedAt: true,
+            tags: { select: { tag: true } },
+            seasons: { orderBy: { number: "asc" }, select: { id: true, number: true, title: true, animeId: true, episodes: { orderBy: { episodeNumber: "asc" }, select: { id: true, animeId: true, seasonId: true, episodeNumber: true, title: true, description: true } } } },
+            episodes: { where: { seasonId: null }, orderBy: { episodeNumber: "asc" }, select: { id: true, animeId: true, seasonId: true, episodeNumber: true, title: true, description: true } },
           },
         });
     return adminRead(animeList);
