@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { createNeonObjectStorage, NeonStorageError, type NeonAssetType } from '@/lib/neon-object-storage';
 import { lockMediaObject } from '@/lib/media-object-lock';
+import { processExpiredUploadIntents } from '@/lib/media-object-cleanup-worker';
 
 const kindMap: Record<NeonAssetType, MediaKind> = {
   subtitles: MediaKind.SUBTITLE, posters: MediaKind.POSTER, banners: MediaKind.BANNER,
@@ -29,7 +30,11 @@ function ownerForKind(kind: NeonAssetType, owner: Owner) {
 }
 async function findOwner(db: Pick<typeof prisma, 'anime' | 'subtitle'> | Prisma.TransactionClient, ownerType: string, ownerId: string) {
   if (ownerType === 'Anime') return db.anime.findUnique({ where: { id: ownerId }, select: { id: true } });
-  if (ownerType === 'Subtitle') return db.subtitle.findUnique({ where: { id: ownerId }, select: { id: true } });
+  if (ownerType === 'Subtitle') {
+    const subtitle = await db.subtitle.findUnique({ where: { id: ownerId }, select: { id: true, animeId: true, episodeId: true, episode: { select: { animeId: true } } } });
+    if (!subtitle || (!subtitle.animeId && !subtitle.episodeId) || (subtitle.episodeId && subtitle.animeId && subtitle.animeId !== subtitle.episode?.animeId)) return null;
+    return subtitle;
+  }
   return null;
 }
 
@@ -118,7 +123,22 @@ export async function uploadMediaWithIntent(input: Input, deps: {
     return { intentId: intent.id, asset };
   } catch (error) {
     if (error instanceof NeonStorageError && error.code === 'INVALID_INPUT') throw new MediaUploadError(413, 'File is invalid or exceeds the size limit');
-    throw new MediaUploadError(uploaded ? 503 : 502, 'Media upload could not be attached; recovery is queued');
+    if (uploaded) {
+      const cleanupNow = now();
+      await db.mediaUploadIntent.updateMany({
+        where: { id: intent.id, state: 'PENDING', mediaAssetId: null },
+        data: { expiresAt: cleanupNow, nextAttemptAt: cleanupNow, lastErrorCode: 'UPLOAD_ATTACH_FAILED' },
+      }).catch(() => undefined);
+      let cleanupQueued = true;
+      try {
+        const result = await processExpiredUploadIntents(db, storage, cleanupNow, 1);
+        cleanupQueued = !result.some(item => item.status === 'cleaned' || item.status === 'active_reference_preserved');
+      } catch { cleanupQueued = true; }
+      throw new MediaUploadError(503, cleanupQueued
+        ? 'Media upload could not be attached; cleanup failed and a retry is queued.'
+        : 'Media upload could not be attached; the new object was removed.');
+    }
+    throw new MediaUploadError(502, 'Media upload could not be attached');
   }
 }
 

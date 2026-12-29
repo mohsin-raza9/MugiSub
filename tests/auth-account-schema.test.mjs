@@ -28,6 +28,7 @@ test('configured Better Auth accepts the generated Prisma Account model without 
     '@/lib/audit': { createAuditLog: unused },
     '@/lib/validation': { passwordErrorMessage: 'Invalid password', passwordRegex: /.+/ },
     '@/lib/auth-config': { isEmailVerificationRequired: () => policyModule.exports.isEmailVerificationRequired(env) },
+    '@/lib/google-oauth': { canLinkGoogleToLocalAccount: emailVerified => emailVerified === true },
   };
   const mod = { exports: {} };
   const code = ts.transpileModule(readFileSync(new URL('../src/lib/auth.ts', import.meta.url), 'utf8'), {
@@ -74,6 +75,7 @@ test('local false flag disables email verification and uses server-side Google c
     '@/lib/audit': { createAuditLog: unused },
     '@/lib/validation': { passwordErrorMessage: 'Invalid password', passwordRegex: /.+/ },
     '@/lib/auth-config': { isEmailVerificationRequired: () => policyModule.exports.isEmailVerificationRequired(env) },
+    '@/lib/google-oauth': { canLinkGoogleToLocalAccount: emailVerified => emailVerified === true },
   };
   const mod = { exports: {} };
   const code = ts.transpileModule(readFileSync(new URL('../src/lib/auth.ts', import.meta.url), 'utf8'), {
@@ -112,6 +114,7 @@ test('production always requires verification even when the local flag is false'
     '@/lib/audit': { createAuditLog: unused },
     '@/lib/validation': { passwordErrorMessage: 'Invalid password', passwordRegex: /.+/ },
     '@/lib/auth-config': { isEmailVerificationRequired: () => policyModule.exports.isEmailVerificationRequired(env) },
+    '@/lib/google-oauth': { canLinkGoogleToLocalAccount: emailVerified => emailVerified === true },
   };
   const mod = { exports: {} };
   const code = ts.transpileModule(readFileSync(new URL('../src/lib/auth.ts', import.meta.url), 'utf8'), {

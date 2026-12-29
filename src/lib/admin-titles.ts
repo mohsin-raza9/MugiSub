@@ -54,6 +54,7 @@ export async function updateTitle(id: string, input: TitleInput) {
     const current = await tx.anime.findUnique({
       where: { id }, select: {
         title: true, slug: true, category: true, isPublished: true,
+        _count: { select: { seasons: true, episodes: true } },
         mediaAssets: {
           where: { retiredAt: null, kind: { in: ["POSTER", "BANNER", "THUMBNAIL", "TRAILER"] } },
           select: { kind: true, slot: true }, orderBy: { slot: "asc" },
@@ -61,6 +62,9 @@ export async function updateTitle(id: string, input: TitleInput) {
       },
     });
     if (!current) throw new CatalogueError("Title not found", 404);
+    if (input.type === "Movie" && (current._count.episodes || current._count.seasons)) {
+      throw new CatalogueError("A title with seasons or episodes cannot be changed to Movie", 409);
+    }
     const category = input.category === undefined ? current.category : input.category;
     if ((input.isPublished ?? current.isPublished) && !category) {
       throw new CatalogueError("Choose a category before publishing");

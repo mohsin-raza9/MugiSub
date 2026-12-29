@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { publicAnimeWhere, publicSubtitleWhere, validPublicId } from '@/lib/public-catalogue';
 import { publicTitleMediaUrl } from '@/lib/media-delivery';
 import { databaseUnavailableResponse, isTransientDatabaseError } from '@/lib/database-errors';
+import { paginationHeaders, readPagination } from '@/lib/pagination';
 
 const select = {
   id: true,
@@ -64,6 +65,8 @@ const feeds: Record<string, { where?: Prisma.AnimeWhereInput; orderBy: Prisma.An
 };
 
 export async function GET(req: Request) {
+  const pagination = readPagination(req.url);
+  if (!pagination) return NextResponse.json({ error: 'Invalid pagination' }, { status: 400 });
   const params = new URL(req.url).searchParams;
   const id = params.get('id');
   const category = params.get('category');
@@ -82,11 +85,14 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Unknown catalogue feed' }, { ...init, status: 400 });
     }
     const feed = category === null || category === 'latest' ? undefined : feeds[category];
-    const anime = await prisma.anime.findMany({
-      where: { ...feed?.where, ...publicAnimeWhere },
+    const where = { ...feed?.where, ...publicAnimeWhere };
+    const [total, anime] = await Promise.all([prisma.anime.count({ where }), prisma.anime.findMany({
+      where,
       orderBy: [...(feed ? [feed.orderBy] : []), { createdAt: 'desc' }, { id: 'asc' }],
+      skip: pagination.skip,
+      take: pagination.take,
       select,
-    });
+    })]);
 
     const titleIds = anime.map((item) => item.id);
     const [subtitleRows, ratings] = await Promise.all([
@@ -130,7 +136,7 @@ export async function GET(req: Request) {
     // Preserve the existing home column component's expected response shape.
     return NextResponse.json(category ? {
       data: titlesWithSubtitleLanguages.map((item) => ({ ...item, titleRomaji: item.title, airDate: item.releaseDate })),
-    } : titlesWithSubtitleLanguages, init);
+    } : titlesWithSubtitleLanguages, { ...init, headers: { ...init.headers, ...paginationHeaders(total, pagination.page, pagination.pageSize) } });
   } catch (error) {
     if (isTransientDatabaseError(error)) return databaseUnavailableResponse();
     console.error('Failed to read public catalogue');

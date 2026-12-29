@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480" viewBox="0 0 360 480" role="img" aria-label="Stylized anime puzzle portrait">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#5e2e48"/><stop offset="1" stop-color="#e39b51"/></linearGradient><radialGradient id="glow"><stop stop-color="#ffd87a" stop-opacity=".52"/><stop offset="1" stop-color="#ffd87a" stop-opacity="0"/></radialGradient></defs>
+<rect width="360" height="480" fill="url(#bg)"/><circle cx="184" cy="200" r="197" fill="url(#glow)"/><g opacity=".22" fill="none" stroke="#ffd87a" stroke-width="2"><path d="M0 76h360M0 408h360M39 0v480M319 0v480"/><circle cx="180" cy="199" r="145"/></g>
+<path d="M30 480q14-137 118-151h64q104 14 118 151z" fill="#d54c45"/><path d="M121 335 180 386l59-51-20-36h-78z" fill="#e4b18b"/><ellipse cx="180" cy="202" rx="79" ry="98" fill="#f2c59f"/><path d="M96 171 80 118 112 107 101 82 149 91 180 66 217 91 262 78 251 112 279 144 246 170Z" fill="#25202d"/>
+<path d="M137 207q14-11 29 0m28 0q15-11 29 0" fill="none" stroke="#423341" stroke-width="5" stroke-linecap="round"/><circle cx="153" cy="213" r="4" fill="#423341"/><circle cx="208" cy="213" r="4" fill="#423341"/><path d="M162 253q18 11 36 0" fill="none" stroke="#a26d67" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="180" cy="119" rx="117" ry="26" fill="#e8bd6a"/><path d="M109 115q11-84 71-87 69 3 75 87z" fill="#f0cc7a"/><path d="M105 112h150v12H105z" fill="#ad5348"/>
+<circle cx="297" cy="386" r="25" fill="#ffd87a" opacity=".22"/><path d="m297 372 4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#ffd87a"/>
+</svg>

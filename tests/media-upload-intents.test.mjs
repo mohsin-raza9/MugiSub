@@ -8,7 +8,7 @@ class NeonStorageError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
 
-function loadService(db, storage) {
+function loadService(db, storage, cleanup = async () => []) {
   const source = readFileSync(new URL('../src/lib/media-upload-intents.ts', import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 } });
   const moduleRecord = { exports: {} };
@@ -17,6 +17,7 @@ function loadService(db, storage) {
     if (name === '@/lib/prisma') return { prisma: db };
     if (name === '@/lib/neon-object-storage') return { createNeonObjectStorage: () => storage, NeonStorageError };
     if (name === '@/lib/media-object-lock') return { lockMediaObject: async () => {} };
+    if (name === '@/lib/media-object-cleanup-worker') return { processExpiredUploadIntents: cleanup };
     assert.fail('Unexpected import: ' + name);
   }, moduleRecord, moduleRecord.exports);
   return moduleRecord.exports;
@@ -63,6 +64,12 @@ function fixture({ failUpload = false, mutateIntent = null, existingAsset = null
         calls.push(['intent', data]);
         if (state.state !== 'ATTACHED') { state = { ...intent, ...data }; mutateIntent?.(state); }
         return { id: state.id, state: state.state };
+      },
+      async updateMany({ where, data }) {
+        calls.push(['intent-update', where, data]);
+        if (where.id !== state.id || state.state !== where.state || state.mediaAssetId !== where.mediaAssetId) return { count: 0 };
+        state = { ...state, ...data };
+        return { count: 1 };
       },
     },
     async $transaction(callback) {
@@ -147,7 +154,7 @@ test('replacement retires old media and queues cleanup only after verified bytes
   assert.ok(f.calls.findIndex(([name]) => name === 'upload') < f.calls.findIndex(([name]) => name === 'retire'));
 });
 
-test('failed replacement upload or attachment preserves the current asset and leaves no cleanup job', async () => {
+test('failed replacement upload or attachment preserves the current asset and queues cleanup', async () => {
   for (const failure of [{ failUpload: true }, { failAttachment: true }]) {
     const f = fixture({ existingAsset, ...failure });
     await assert.rejects(f.service.uploadMediaWithIntent({ ...input, replaceAssetId: existingAsset.id }, { now }));
@@ -156,6 +163,26 @@ test('failed replacement upload or attachment preserves the current asset and le
     assert.deepEqual(f.jobs, []);
     assert.equal(f.state().state, 'PENDING');
   }
+});
+
+test('failed replacement attachment attempts immediate cleanup and reports a queued retry', async () => {
+  let cleanupAttempts = 0;
+  const f = fixture({ existingAsset, failAttachment: true });
+  f.service = loadService(f.db, f.storage, async (db, storage, at, limit) => {
+    cleanupAttempts++;
+    assert.equal(db, f.db);
+    assert.equal(storage, f.storage);
+    assert.equal(limit, 1);
+    return [{ id: 'intent-1', status: 'retry_scheduled' }];
+  });
+  await assert.rejects(
+    f.service.uploadMediaWithIntent({ ...input, replaceAssetId: existingAsset.id }, { now }),
+    error => error.status === 503 && /cleanup failed and a retry is queued/.test(error.message),
+  );
+  assert.equal(cleanupAttempts, 1);
+  assert.equal(f.assets.length, 1);
+  assert.equal(f.assets[0].retiredAt, null);
+  assert.equal(f.jobs.length, 0);
 });
 
 test('replacement cannot retire another owner, slot, kind, or an already retired asset', async () => {

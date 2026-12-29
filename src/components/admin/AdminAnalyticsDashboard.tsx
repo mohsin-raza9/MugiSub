@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Captions, LoaderCircle, RefreshCw, Users } from 'lucide-react';
+import { Captions, Clapperboard, LoaderCircle, RefreshCw, Users } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 
 type PublishedCategory = 'Movie' | 'TV Series' | 'Drama' | 'Anime';
@@ -140,6 +140,7 @@ export default function AdminAnalyticsDashboard() {
     <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div><p className="mb-2 text-xs font-semibold uppercase tracking-[.16em] text-[#8C7B87]">Administration</p><h1>Admin overview</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-[#766B7C]">User activity and published subtitle totals from current database records.</p></div>
       <div className="flex flex-wrap gap-2">
+        <Link href="/admin/anime" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#E6DDD2] bg-[#FFFDF9] px-4 text-sm font-semibold text-[#554A5E] hover:bg-[#F1EBE2]"><Clapperboard size={16} aria-hidden="true" />Manage titles</Link>
         <Link href="/admin/subtitles?mode=upload" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#2B223A] px-4 text-sm font-semibold text-white hover:bg-[#44334D]"><Captions size={16} aria-hidden="true" />Upload subtitle</Link>
       </div>
     </section>

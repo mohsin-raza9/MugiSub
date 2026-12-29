@@ -10,6 +10,7 @@ import { sendVerificationEmail, sendPasswordResetEmail } from "@/lib/email";
 import { createAuditLog } from "@/lib/audit";
 import { passwordErrorMessage, passwordRegex } from "@/lib/validation";
 import { isEmailVerificationRequired } from "@/lib/auth-config";
+import { canLinkGoogleToLocalAccount } from "@/lib/google-oauth";
 
 const baseURL =
   process.env.BETTER_AUTH_URL ||
@@ -41,6 +42,17 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/link-social" && ctx.body?.provider === "google") {
+        const currentSession = ctx.request
+          ? await auth.api.getSession({ headers: ctx.request.headers })
+          : null;
+        if (currentSession && !canLinkGoogleToLocalAccount(currentSession.user.emailVerified)) {
+          throw new APIError("FORBIDDEN", {
+            message: "Verify your MugiSub email before linking Google.",
+          });
+        }
+      }
+
       const passwordField = {
         "/sign-up/email": "password",
         "/reset-password": "newPassword",

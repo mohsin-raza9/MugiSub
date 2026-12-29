@@ -10,6 +10,9 @@ export async function POST(req: Request) {
   const parsed = await parseAdminBody(req, seasonCreate);
   if (!parsed.success) return badAdminInput();
   try {
+    const anime = await prisma.anime.findUnique({ where: { id: parsed.data.animeId }, select: { type: true } });
+    if (!anime) return NextResponse.json({ error: "Title not found" }, { status: 404 });
+    if (anime.type === "Movie") return badAdminInput("Movie titles cannot have seasons");
     const season = await prisma.season.create({ data: parsed.data });
     return NextResponse.json({ success: true, season }, { status: 201 });
   } catch (error) {

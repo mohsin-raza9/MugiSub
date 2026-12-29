@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { CatalogueError, parseAdminBody, subtitleCreate, subtitleUpdate } from "@/lib/admin-api";
-import { readSubtitleUpload, uploadSubtitle } from "@/lib/subtitle-storage";
+import { readSubtitleUpload, removeSubtitleUpload, uploadSubtitle } from "@/lib/subtitle-storage";
 import { prisma } from "@/lib/prisma";
 
 type Metadata = z.output<typeof subtitleUpdate>;
@@ -40,32 +40,61 @@ async function resolveOwner(tx: Prisma.TransactionClient, data: Metadata, id?: s
   return { animeId, episodeId };
 }
 
+async function rejectDuplicate(tx: Prisma.TransactionClient, data: Metadata & { fileUrl?: string; fileSizeKb?: number | null }, owner: { animeId: string; episodeId: string | null }, id?: string) {
+  if (!data.language || (data.fileSizeKb == null && !data.fileUrl)) return;
+  const duplicate = await tx.subtitle.findFirst({ where: {
+    id: id ? { not: id } : undefined,
+    animeId: owner.animeId,
+    episodeId: owner.episodeId,
+    language: data.language,
+    versionLabel: data.versionLabel ?? null,
+    format: data.format,
+    fileSizeKb: data.fileSizeKb,
+    ...(data.fileUrl ? { fileUrl: data.fileUrl } : {}),
+  }, select: { id: true } });
+  if (duplicate) throw new CatalogueError("A subtitle with the same title, episode, language, version, format and file metadata already exists", 409);
+}
+
 export async function saveSubtitle(request: Request, actorId: string, id?: string) {
   const { data, file } = await readInput(request, id);
   if (file && data.format) {
     // Validate references before sending bytes, then recheck them at commit.
-    await resolveOwner(prisma, data, id);
+    const owner = await resolveOwner(prisma, data, id);
+    await rejectDuplicate(prisma, { ...data, fileSizeKb: Math.ceil(file.size / 1024) }, owner, id);
     data.fileUrl = await uploadSubtitle(file, data.format);
+    data.fileSizeKb = Math.ceil(file.size / 1024);
     data.isPublished ??= false;
     data.isVerified ??= false;
   }
 
-  return prisma.$transaction(async (tx) => {
-    const owner = await resolveOwner(tx, data, id);
-    if (id) {
-      return tx.subtitle.update({
-        where: { id },
-        data: { ...data, ...owner, uploadedById: file ? actorId : undefined },
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const owner = await resolveOwner(tx, data, id);
+      await rejectDuplicate(tx, data, owner, id);
+      if (id) {
+        return tx.subtitle.update({
+          where: { id },
+          data: { ...data, ...owner, uploadedById: file ? actorId : undefined },
+        });
+      }
+      return tx.subtitle.create({
+        data: {
+          ...data, ...owner,
+          fileUrl: data.fileUrl ?? null,
+          language: data.language ?? "en",
+          languageName: data.languageName ?? data.language ?? "English",
+          uploadedById: actorId,
+        },
       });
+    }, { isolationLevel: "Serializable" });
+  } catch (error) {
+    if (file && data.fileUrl) {
+      try { await removeSubtitleUpload(data.fileUrl); }
+      catch {
+        console.error("Subtitle replacement failed and uploaded file cleanup could not be confirmed");
+        throw new CatalogueError("Subtitle save failed and uploaded file cleanup could not be confirmed", 503);
+      }
     }
-    return tx.subtitle.create({
-      data: {
-        ...data, ...owner,
-        fileUrl: data.fileUrl ?? null,
-        language: data.language ?? "en",
-        languageName: data.languageName ?? data.language ?? "English",
-        uploadedById: actorId,
-      },
-    });
-  }, { isolationLevel: "Serializable" });
+    throw error;
+  }
 }
