@@ -41,9 +41,11 @@ export async function PATCH(req: Request, { params }: Context) {
       airingDate: airingDate === undefined ? airDate : airingDate,
     };
     const episode = await prisma.$transaction(async (tx) => {
+      const current = await tx.episode.findUnique({ where: { id }, select: { animeId: true } });
+      if (!current) return { error: NextResponse.json({ error: "Episode not found" }, { status: 404 }) };
+      const anime = await tx.anime.findUnique({ where: { id: current.animeId }, select: { type: true } });
+      if (anime?.type === "Movie") return { error: badAdminInput("Movie titles cannot have episodes") };
       if (seasonId) {
-        const current = await tx.episode.findUnique({ where: { id }, select: { animeId: true } });
-        if (!current) return { error: NextResponse.json({ error: "Episode not found" }, { status: 404 }) };
         const season = await tx.season.findUnique({
           where: { id: seasonId, animeId: current.animeId },
           select: { id: true },

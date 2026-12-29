@@ -34,6 +34,9 @@ export async function PATCH(req: Request, { params }: Context) {
   const { id } = path.data;
 
   try {
+    const current = await prisma.season.findUnique({ where: { id }, select: { anime: { select: { type: true } } } });
+    if (!current) return NextResponse.json({ error: "Season not found" }, { status: 404 });
+    if (current.anime.type === "Movie") return badAdminInput("Movie titles cannot have seasons");
     const season = await prisma.season.update({ where: { id }, data: payload.data });
     return NextResponse.json({ success: true, season });
   } catch (error) {

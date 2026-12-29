@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { MonitorPlay, X, FileText } from 'lucide-react';
+import { fetchAllPages } from '@/lib/client-pagination';
 
 // ─── Types ───────────────────────────────────────────────────────────
 interface SeasonEntry {
@@ -36,8 +37,7 @@ const AddSeason = () => {
   // Fetch Anime list when modal opens
   useEffect(() => {
     if (isOpen) {
-      fetch('/api/admin/anime?select=true')
-        .then(res => res.json())
+      fetchAllPages<{id: string, title: string}>('/api/admin/anime?select=true')
         .then(data => setAnimeList(data))
         .catch(err => console.error("Failed to fetch anime", err));
     }

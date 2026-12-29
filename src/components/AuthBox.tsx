@@ -7,11 +7,12 @@ import { useRouter } from "next/navigation";
 import Link from 'next/link';
 import { authRegisterSchema, loginSchema, forgotPasswordSchema, sanitizeInput } from "@/lib/validation";
 import { getSafeAuthRedirect } from '@/lib/safe-redirect';
+import { canLinkGoogleToLocalAccount, getGoogleOAuthErrorCallbackURL, getGoogleOAuthErrorMessage } from '@/lib/google-oauth';
 import AuthPageLayout from '@/components/AuthPageLayout';
 
 type AuthMode = "login" | "register" | "forgot";
 
-const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = true, initialMode = 'login' }: { googleOAuthAvailable?: boolean; emailVerificationRequired?: boolean; initialMode?: 'login' | 'register' }) => {
+const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = true, initialMode = 'login', initialOAuthError = '', initialGoogleLinked = false }: { googleOAuthAvailable?: boolean; emailVerificationRequired?: boolean; initialMode?: 'login' | 'register'; initialOAuthError?: string; initialGoogleLinked?: boolean }) => {
   const { data: session } = authClient.useSession();
   const router = useRouter();
 
@@ -26,14 +27,26 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
   const [pendingEmail, setPendingEmail] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
 
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialOAuthError);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const [successMsg, setSuccessMsg] = useState("");
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [successMsg, setSuccessMsg] = useState(initialGoogleLinked ? 'Google is linked to your MugiSub account.' : '');
   const [resendingEmail, setResendingEmail] = useState(false);
   const [resendStatus, setResendStatus] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const resendBlockedUntil = useRef(0);
+
+  useEffect(() => {
+    if (initialOAuthError || initialGoogleLinked) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('oauthError');
+      url.searchParams.delete('error');
+      url.searchParams.delete('error_description');
+      url.searchParams.delete('googleLinked');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [initialOAuthError, initialGoogleLinked]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -205,7 +218,7 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
     setError("");
     try {
       const destination = getAuthDestination();
-      const errorCallbackURL = `/auth?redirect=${encodeURIComponent(destination)}&oauthError=1`;
+      const errorCallbackURL = getGoogleOAuthErrorCallbackURL(destination);
       const result = await authClient.signIn.social({
         provider: 'google',
         callbackURL: destination,
@@ -217,6 +230,33 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
       setError("Google sign-in could not be started. Please try email sign-in or try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleLink = async () => {
+    if (!googleOAuthAvailable || linkingGoogle) return;
+    if (!canLinkGoogleToLocalAccount(session?.user.emailVerified)) {
+      setError("Verify your existing MugiSub email before linking it with Google.");
+      return;
+    }
+
+    setError("");
+    setLinkingGoogle(true);
+    try {
+      const destination = getAuthDestination();
+      const result = await authClient.linkSocial({
+        provider: 'google',
+        callbackURL: destination,
+        errorCallbackURL: getGoogleOAuthErrorCallbackURL(destination),
+      });
+      if (result.error) {
+        const message = getGoogleOAuthErrorMessage(new URLSearchParams({ error: result.error.code || '' }));
+        setError(message || "Google could not be linked. Sign in with the matching, verified email and try again.");
+      }
+    } catch {
+      setError("Google could not be linked. Sign in with the matching, verified email and try again.");
+    } finally {
+      setLinkingGoogle(false);
     }
   };
 
@@ -281,6 +321,9 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
                 <div><dt>Role</dt><dd><span className="mugi-auth-role">{session.user.role || 'User'}</span></dd></div>
               </dl>
             </div>
+            {googleOAuthAvailable && <button type="button" onClick={() => void handleGoogleLink()} disabled={linkingGoogle || !canLinkGoogleToLocalAccount(session.user.emailVerified)} className="mugi-auth-secondary">
+              {linkingGoogle ? 'Connecting Google…' : 'Link Google account'}
+            </button>}
             <div className="mugi-auth-account-actions">
               <Link href="/profile" className="mugi-auth-secondary">My profile</Link>
               <button type="button" onClick={handleLogout} className="mugi-auth-secondary">Sign out</button>

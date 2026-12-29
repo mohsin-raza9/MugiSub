@@ -16,6 +16,27 @@ function mapFiles(data: ApiFiles): MediaDownloadProps {
   if (data.contentType === 'drama') return { contentType: 'drama', episodes: data.episodes.map(mapEpisode) };
   return { contentType: 'series', seasons: data.seasons.map(season => ({ ...season, episodes: season.episodes.map(mapEpisode) })), episodes: data.episodes?.map(mapEpisode) };
 }
+async function fetchAllSubtitlePages(animeId: string, signal: AbortSignal): Promise<ApiFiles> {
+  const merged: ApiFiles | null = null;
+  let result: ApiFiles | null = merged;
+  for (let page = 1; ; page++) {
+    const response = await fetch('/api/anime/files?' + new URLSearchParams({ animeId, page: String(page), pageSize: '100' }), { cache: 'no-store', signal });
+    if (!response.ok) throw new Error('Subtitles unavailable');
+    const next = await response.json() as ApiFiles;
+    if (!result || result.contentType !== next.contentType) result = next;
+    else if (result.contentType === 'movie' && next.contentType === 'movie') result.data.subtitles.push(...next.data.subtitles);
+    else if (result.contentType === 'drama' && next.contentType === 'drama') result.episodes.push(...next.episodes);
+    else if (result.contentType === 'series' && next.contentType === 'series') {
+      result.episodes = [...(result.episodes ?? []), ...(next.episodes ?? [])];
+      for (const season of next.seasons) {
+        const existing = result.seasons.find(item => item.id === season.id);
+        if (existing) existing.episodes.push(...season.episodes);
+        else result.seasons.push(season);
+      }
+    }
+    if (response.headers.get('X-Has-More') !== 'true') return result!;
+  }
+}
 function isAbortError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError';
 }
@@ -37,10 +58,8 @@ export default function AnimeDetailsPage({ params }: { params: Promise<{ slug: s
         if (!isCurrent()) return;
         setResult({ id, title });
         try {
-          const filesResponse = await fetch('/api/anime/files?' + new URLSearchParams({ animeId: id }), { cache: 'no-store', signal: controller.signal });
+          const files = mapFiles(await fetchAllSubtitlePages(id, controller.signal));
           if (!isCurrent()) return;
-          if (!filesResponse.ok) throw new Error('Subtitles unavailable');
-          const files = mapFiles(await filesResponse.json());
           if (isCurrent()) setResult({ id, title, files });
         } catch (error) {
           if (isCurrent() && !isAbortError(error)) setResult({ id, title, filesError: true });
@@ -52,7 +71,7 @@ export default function AnimeDetailsPage({ params }: { params: Promise<{ slug: s
     void load();
     return () => {
       current = false;
-      if (!controller.signal.aborted) controller.abort(new DOMException('Title request cancelled', 'AbortError'));
+      if (!controller.signal.aborted) controller.abort();
     };
   }, [id, attempt]);
   const state = result?.id === id ? result : null;

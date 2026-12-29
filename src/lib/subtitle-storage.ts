@@ -125,6 +125,27 @@ export async function uploadSubtitle(file: File, format: SubtitleFormat) {
   }
 }
 
+export async function removeSubtitleUpload(stored: string) {
+  const { cloud, key, secret } = cloudConfig();
+  const prefix = `https://res.cloudinary.com/${cloud}/raw/authenticated/`;
+  if (!stored.startsWith(prefix)) throw new CatalogueError("Unknown storage path");
+  const publicId = stored.slice(prefix.length);
+  if (!/^admin_upload\/subtitles\/[a-f0-9-]{36}\.(srt|ass|vtt)$/.test(publicId)) throw new CatalogueError("Unknown storage path");
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const params = { public_id: publicId, timestamp, type: "authenticated" };
+  const signed = Object.entries(params).map(([name, value]) => name + "=" + value).join("&");
+  const body = new FormData();
+  for (const [name, value] of Object.entries(params)) body.set(name, value);
+  body.set("api_key", key);
+  body.set("signature", createHash("sha256").update(signed + secret).digest("hex"));
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/raw/destroy`, {
+    method: "POST", body, redirect: "error", signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error("Cloudinary cleanup failed");
+  const result = await response.json();
+  if (result.result !== "ok" && result.result !== "not found") throw new Error("Cloudinary cleanup failed");
+}
+
 // Only sign server-generated subtitle paths, after the public publication checks.
 export function subtitleDeliveryUrl(stored: string) {
   const { cloud, secret } = cloudConfig();

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { fetchAllPages } from '@/lib/client-pagination';
 export interface AnimeItem {
   id: string;
   title: string;
@@ -44,11 +45,7 @@ export const useAnimeStore = create<AnimeStore>((set, get) => ({
     set({ isLoading: true, error: null });
 
     try {
-      const res = await fetch('/api/anime', { cache: 'no-store' });
-      if (!res.ok) {
-        throw new Error(`API error: ${res.status}`);
-      }
-      const data: AnimeItem[] = await res.json();
+      const data = await fetchAllPages<AnimeItem>('/api/anime', { cache: 'no-store' });
       set({ animes: data, hasFetched: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';

@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState, type ButtonHTMLAtt
 import { AlertCircle, Check, CheckCircle2, ChevronDown, FilePlus2, LoaderCircle, Pencil, Plus, RefreshCw, Search, Trash2, UploadCloud, X } from 'lucide-react';
 import { uploadAdminMedia } from '@/utils/admin-media-upload';
 import TitleEditorModal from '@/components/admin/ui/TitleEditorModal';
+import { fetchAllPages } from '@/lib/client-pagination';
 
 type Category = string;
 type Episode = { id: string; animeId: string; seasonId: string | null; episodeNumber: number; title: string };
@@ -119,13 +120,10 @@ export default function SubtitleWorkspace() {
     setLoading(true);
     setLoadError('');
     try {
-      const [titleResponse, subtitleResponse] = await Promise.all([
-        fetch('/api/admin/anime', { cache: 'no-store' }),
-        fetch('/api/admin/subtitle', { cache: 'no-store' }),
+      const [loadedTitles, loadedSubtitles] = await Promise.all([
+        fetchAllPages<Title>('/api/admin/anime', { cache: 'no-store' }),
+        fetchAllPages<Subtitle>('/api/admin/subtitle', { cache: 'no-store' }),
       ]);
-      const [titleData, subtitleData] = await Promise.all([readResponse(titleResponse), readResponse(subtitleResponse)]);
-      const loadedTitles = titleData as Title[];
-      const loadedSubtitles = subtitleData as Subtitle[];
       const titleById = new Map(loadedTitles.map((title) => [title.id, title]));
       const episodeById = new Map<string, { title: Title; episode: Episode }>();
       for (const title of loadedTitles) {

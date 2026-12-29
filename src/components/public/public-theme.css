@@ -7,6 +7,9 @@
 .ms-nav-divider, .ms-control-divider {
   @apply h-6 w-px shrink-0 bg-mugi-plum/70;
 }
+.ms-auth-actions .ms-profile-link { display:inline-grid; width:38px; height:38px; min-width:38px; padding:0; place-items:center; border-radius:50%; }
+.ms-auth-actions .ms-profile-link svg { display:block; width:19px; height:19px; }
+.ms-site[data-page='profile'] { background:#F7F3EB; color:#2B223A; }
 .ms-desktop-nav a,.ms-theme-button { outline:1px solid transparent; outline-offset:2px; border-radius:999px; }
 .ms-desktop-nav a:hover,.ms-desktop-nav a:focus-visible,.ms-theme-button:hover,.ms-theme-button:focus-visible { outline-color:#25202D; }
 .ms-dark-mode .ms-nav-divider, .ms-dark-mode .ms-control-divider {
@@ -43,9 +46,9 @@
   background-color: #F7F3EB;
 }
 .ms-home .ms-final::before {
-  background-image: linear-gradient(90deg, #F7F3EB 0%, #F7F3EB 28%, #F7F3EBF2 42%, #F7F3EB40 56%, transparent 64%), url('/mugisub-discovery.jpg');
-  background-position: center, right center;
-  background-size:cover,100% 100%;
+  background-image: url('/puzzles/mugisub-anime-section-background-8k.png');
+  background-position: center right;
+  background-size: cover;
 }
 .ms-dark-mode .ms-home .ms-hero::before {
   background-image: linear-gradient(90deg, #211A2D 0%, #211A2D 31%, #2B223AED 52%, #2B223A80 78%, #2B223A4D 100%), url('/mugisub-hero-anime.webp');
@@ -54,7 +57,7 @@
   background-color: #25202D;
 }
 .ms-dark-mode .ms-home .ms-final::before {
-  background-image: linear-gradient(90deg, #25202D 0%, #25202D 30%, #25202DF2 44%, #25202D40 59%, transparent 68%), url('/mugisub-discovery.jpg');
+  background-image: url('/puzzles/mugisub-anime-section-background-8k.png');
 }
 
 .ms-dark-mode .ms-site,
@@ -161,10 +164,10 @@
     background-position: center, right center;
   }
   .ms-home .ms-final::before {
-    background-image: linear-gradient(90deg, #F7F3EBFC 0%, #F7F3EBE8 44%, #F7F3EB55 66%, transparent 78%), url('/mugisub-discovery.jpg');
+    background-image: url('/puzzles/mugisub-anime-section-background-8k.png');
   }
   .ms-dark-mode .ms-home .ms-final::before {
-    background-image: linear-gradient(90deg, #25202DFC 0%, #25202DE8 48%, #25202D55 70%, transparent 82%), url('/mugisub-discovery.jpg');
+    background-image: url('/puzzles/mugisub-anime-section-background-8k.png');
   }
 }
 @media (max-width: 480px) {
@@ -202,6 +205,14 @@
 .ms-mobile-auth a.ms-auth-primary { background:var(--ms-navy); color:var(--ms-raised); border-color:var(--ms-navy); }
 .ms-mobile-auth a:not(.ms-auth-primary) { background:transparent; color:var(--ms-text); border-color:var(--ms-border); }
 .ms-mobile-auth a:hover, .ms-mobile-auth a:focus-visible { background:var(--ms-hover); color:var(--ms-raised); border-color:var(--ms-hover); }
+.ms-dark-mode .ms-header .ms-auth-actions a,
+.ms-dark-mode .ms-header .ms-mobile-auth a { color:#F7F3EB; }
+.ms-dark-mode .ms-header .ms-auth-actions .ms-auth-primary,
+.ms-dark-mode .ms-header .ms-mobile-auth .ms-auth-primary { background:#342A40; border-color:#5B4B68; }
+.ms-dark-mode .ms-header .ms-auth-actions a:hover,
+.ms-dark-mode .ms-header .ms-auth-actions a:focus-visible,
+.ms-dark-mode .ms-header .ms-mobile-auth a:hover,
+.ms-dark-mode .ms-header .ms-mobile-auth a:focus-visible { background:#634C68; border-color:#8A718D; color:#FFFDF9; }
 @media(max-width:1000px) {
   .ms-header-inner { grid-template-columns:minmax(0,1fr) auto; gap:12px; }
   .ms-header-inner > .ms-desktop-nav { display:none; }

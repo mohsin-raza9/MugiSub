@@ -1,0 +1,44 @@
+.game{display:flex;align-items:center;flex-direction:column;gap:18px;width:100%;max-width:600px;min-width:0;margin:auto;color:#2b223a}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-width:0;text-align:left}
+.heading>div{min-width:0}
+.heading h3{margin:0;font:700 clamp(23px,3vw,30px)/1.12 Newsreader,Georgia,serif}
+.heading p{margin:5px 0 0;color:#716477;font-size:12px;line-height:1.5}
+.heading button{flex:none;min-height:36px;padding:8px 12px;border:1px solid #d5b1ae;border-radius:9px;background:#fffdf9;color:#924746;font-size:11px;font-weight:800}
+.heading button:hover:not(:disabled){background:#fff0ec;border-color:#ff665b}
+.heading button:disabled{cursor:not-allowed;opacity:.55}
+.grid{display:grid;gap:7px;width:min(100%,430px);aspect-ratio:1;padding:10px;border:1px solid #dbc5c3;border-radius:17px;background:#fffdf9;box-shadow:0 15px 38px #2b223a16}
+.gridFour{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gridThree{grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,390px)}
+.grid button{position:relative;display:grid;place-items:center;min-width:0;min-height:0;border:1px solid #d8c5ca;border-radius:9px;background:#ede2e7;color:#5a455e;touch-action:manipulation}
+.grid button:hover:not(:disabled){border-color:#ff665b;background:#f9dcd8}
+.grid button:disabled{cursor:not-allowed}
+.grid button:focus-visible,.heading button:focus-visible{outline:3px solid #d9514b;outline-offset:2px}
+.grid .hinted{outline:3px solid #ff665b;outline-offset:-5px}
+.sealTile span{font-size:clamp(22px,5vw,39px);line-height:1}
+.grid .sealLit{border-color:#e88079;background:#ff665b;color:#fffdf9;box-shadow:inset 0 0 0 2px #fff6f54d}
+.pipeTile{overflow:hidden}
+.pipeArt{position:absolute;inset:0}
+.pipeArt i{position:absolute;display:block;background:#df665c}
+.pipeCore{z-index:1;top:42%;left:42%;width:16%;height:16%;border-radius:50%}
+.pipeNorth{top:0;left:45%;width:10%;height:50%}
+.pipeEast{top:45%;right:0;width:50%;height:10%}
+.pipeSouth{bottom:0;left:45%;width:10%;height:50%}
+.pipeWest{top:45%;left:0;width:50%;height:10%}
+.pipeTile small{position:absolute;z-index:2;bottom:5px;left:5px;padding:2px 4px;border-radius:4px;background:#2b223a;color:#fffdf9;font:800 8px/1 ui-monospace,monospace}
+.crestTile span{font-size:clamp(25px,5vw,42px);line-height:1}
+.grid .crestOpen{background:#fff4ed;color:#a34d4a}
+.grid .crestMatched{border-color:#b9a1bb;background:#ece4ec;color:#64516d}
+.slideTile{font:700 clamp(26px,6vw,43px)/1 Newsreader,Georgia,serif}
+.slideEmpty{border:1px dashed #d7c5c8;border-radius:9px;background:#f6ece9}
+.progress{margin:-4px 0 0;color:#716477;font-size:12px;font-weight:700}
+:global(.ms-dark-mode) .game{color:#fffdf9}
+:global(.ms-dark-mode) .heading p,:global(.ms-dark-mode) .progress{color:#d5cad7}
+:global(.ms-dark-mode) .heading button{background:#302739;border-color:#816375;color:#ffc4bb}
+:global(.ms-dark-mode) .grid{background:#302739;border-color:#816375}
+:global(.ms-dark-mode) .grid button{background:#594a60;border-color:#79677d;color:#fffdf9}
+:global(.ms-dark-mode) .grid .sealLit{background:#e65c50;border-color:#ffaaa3}
+:global(.ms-dark-mode) .grid .crestMatched{background:#716078}
+:global(.ms-dark-mode) .slideEmpty{background:#3b3048;border-color:#79677d}
+@media(max-width:600px){.heading{align-items:flex-start}.grid{gap:5px;padding:7px}.game{gap:15px}}
+@media(max-width:370px){.heading{flex-wrap:wrap}.heading button{width:100%}}
+@media(prefers-reduced-motion:reduce){.game *, .game *::before, .game *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { databaseUnavailableResponse, isTransientDatabaseError } from '@/lib/database-errors';
 import { publicAnimeWhere, publicSubtitleWhere, validPublicId } from '@/lib/public-catalogue';
+import { readPagination } from '@/lib/pagination';
 
 // Keep the existing fileUrl contract while enforcing publication on every download.
 function publicFile<T extends { id: string }>(subtitle: T) {
@@ -14,6 +15,8 @@ function publicEpisode<T extends { subtitles: { id: string }[] }>(episode: T) {
 
 export async function GET(req: Request) {
   try {
+    const pagination = readPagination(req.url);
+    if (!pagination) return NextResponse.json({ error: 'Invalid pagination' }, { status: 400 });
     const { searchParams } = new URL(req.url);
     const animeId = searchParams.get('animeId');
 
@@ -29,6 +32,8 @@ export async function GET(req: Request) {
         type: true,
         seasons: {
           orderBy: { number: 'asc' },
+          skip: pagination.skip,
+          take: pagination.take,
           select: {
             id: true,
             number: true,
@@ -36,6 +41,8 @@ export async function GET(req: Request) {
             episodes: {
               where: { animeId },
               orderBy: { episodeNumber: 'asc' },
+              skip: pagination.skip,
+              take: pagination.take,
               select: {
                 id: true,
                 episodeNumber: true,
@@ -43,6 +50,7 @@ export async function GET(req: Request) {
                 airingDate: true,
                 subtitles: {
                   where: publicSubtitleWhere,
+                  take: pagination.take,
                   select: {
                     id: true,
                     language: true,
@@ -60,6 +68,8 @@ export async function GET(req: Request) {
         },
         episodes: {
           orderBy: { episodeNumber: 'asc' },
+          skip: pagination.skip,
+          take: pagination.take,
           select: {
             id: true,
             episodeNumber: true,
@@ -68,6 +78,7 @@ export async function GET(req: Request) {
             seasonId: true,
             subtitles: {
               where: publicSubtitleWhere,
+              take: pagination.take,
               select: {
                 id: true,
                 language: true,
@@ -83,6 +94,8 @@ export async function GET(req: Request) {
         },
         subtitle: {
           where: { ...publicSubtitleWhere, episodeId: null },
+          skip: pagination.skip,
+          take: pagination.take,
           select: {
             id: true,
             language: true,
@@ -101,7 +114,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Anime not found' }, { status: 404 });
     }
 
-    const init = { headers: { 'Cache-Control': 'no-store' } };
+    const hasMore = anime.seasons.length === pagination.take || anime.episodes.length === pagination.take || anime.subtitle.length === pagination.take || anime.seasons.some((season) => season.episodes.length === pagination.take);
+    const init = { headers: { 'Cache-Control': 'no-store', 'X-Page': String(pagination.page), 'X-Page-Size': String(pagination.pageSize), 'X-Has-More': String(hasMore) } };
     const type = anime.type; // TV, Movie, OVA, ONA, Special, Drama
 
     // Movie type: return direct subtitles attached to the anime (not to any episode)

@@ -1,0 +1,42 @@
+.ms-site:has(.ms-info-page){background:#f7f3eb}
+.ms-info-page{max-width:1120px;margin:0 auto;padding:48px 0 104px;color:#2b223a}
+.ms-info-page a{color:inherit}
+.ms-info-back{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#745a72!important;text-decoration:none}
+.ms-info-back:hover{color:#ff665b!important}
+.ms-info-intro{text-align:center;max-width:760px;margin:36px auto 48px}
+.ms-info-kicker{display:block;margin:0 0 12px;color:#a65a55;font:700 11px/1.4 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}
+.ms-info-intro h1{display:block;margin:0;font:700 clamp(38px,5vw,64px)/1.08 "Newsreader",Georgia,serif;letter-spacing:-.035em}
+.ms-info-intro h1 svg{display:inline-block;vertical-align:-.08em;margin-right:12px;color:#ff665b}
+.ms-info-intro h1 em{color:#a65a55;font-weight:700}
+.ms-info-intro>p{max-width:680px;margin:18px auto 0;color:#766b7c;font-size:16px;line-height:1.75}
+.ms-info-card{background:#fffdf9;border:1px solid #e6ddd2;border-radius:18px;box-shadow:0 10px 32px #2b223a0a;padding:28px}
+.ms-info-card h2,.ms-about-section h2,.ms-about-cta h2{font:700 clamp(25px,3vw,33px)/1.2 "Newsreader",Georgia,serif;letter-spacing:-.02em}
+.ms-info-card h3{font:700 21px/1.25 "Newsreader",Georgia,serif}
+.ms-info-card p,.ms-about-cta p{color:#766b7c;line-height:1.7}
+.ms-info-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:#fff0ed;color:#e65c50}
+.ms-about-mission{display:flex;gap:22px;align-items:flex-start;padding:38px}
+.ms-about-mission h2{margin:0 0 12px}
+.ms-about-mission p:last-child{max-width:850px;margin:0}
+.ms-about-section{margin-top:58px}
+.ms-about-section-heading{margin-bottom:22px}.ms-about-section-heading h2{margin:0}
+.ms-about-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.ms-about-steps .ms-info-card{position:relative;padding:32px 28px}
+.ms-about-steps svg,.ms-about-principles svg,.ms-about-collection>svg{color:#e65c50}
+.ms-about-step-number{position:absolute;top:22px;right:25px;color:#ddcec5;font:700 26px/1 "Newsreader",Georgia,serif}
+.ms-about-steps h3,.ms-about-principles h3{margin:18px 0 7px}.ms-about-steps p,.ms-about-principles p{margin:0}
+.ms-about-collection{display:flex;align-items:center;gap:24px}.ms-about-collection p{flex:1;margin:0}.ms-about-collection>svg{flex:none}
+.ms-info-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 18px;border:0;border-radius:10px;background:#ff665b;color:#2b223a!important;font-size:13px;font-weight:800;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .2s,transform .2s}
+.ms-info-button:hover{background:#ff8178;transform:translateY(-1px)}
+.ms-about-principles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.ms-about-principles .ms-info-card{min-height:190px}
+.ms-about-cta{display:flex;align-items:center;justify-content:space-between;gap:30px;margin-top:58px;padding:34px 38px;border-radius:20px;background:#2b223a;color:#fffdf9}.ms-about-cta h2{margin:0}.ms-about-cta p:not(.ms-info-kicker){margin:8px 0 0;color:#d9cedb}.ms-about-cta .ms-info-kicker{color:#ffaaa3}
+.ms-contact-page .ms-info-intro{margin-bottom:40px}.ms-contact-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);align-items:start;gap:22px}
+.ms-contact-form-card{padding:32px}.ms-contact-card-heading{display:flex;align-items:flex-start;gap:14px;margin-bottom:24px}.ms-contact-card-heading h2{margin:0;font:700 26px/1.2 "Newsreader",Georgia,serif}.ms-contact-card-heading p{margin:5px 0 0;font-size:13px}
+.ms-contact-form{display:grid;gap:20px}.ms-contact-two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ms-contact-form label{display:grid;gap:8px;min-width:0;font-size:13px;font-weight:700}.ms-contact-form label>span{display:flex;align-items:center;gap:7px}.ms-contact-form label svg{color:#a65a55}
+.ms-contact-form input,.ms-contact-form select,.ms-contact-form textarea{width:100%;min-height:44px;padding:10px 13px;border:1px solid #d9cfc8;border-radius:9px;background:#fcfaf6;color:#2b223a;font:400 14px/1.5 Inter,Arial,sans-serif;outline:none}
+.ms-contact-form textarea{min-height:150px;resize:vertical}.ms-contact-form input::placeholder,.ms-contact-form textarea::placeholder{color:#938896}.ms-contact-form input:focus,.ms-contact-form select:focus,.ms-contact-form textarea:focus{border-color:#a65a55;box-shadow:0 0 0 3px #ff665b29}
+.ms-contact-submit{width:100%;font:800 14px/1 Inter,Arial,sans-serif}.ms-contact-demo-note{margin:20px 0 0;padding-top:16px;border-top:1px solid #e6ddd2;font-size:12px!important}
+.ms-contact-side{display:grid;gap:20px}.ms-contact-side .ms-info-card{padding:27px}.ms-contact-detail{display:flex;gap:13px;margin:20px 0}.ms-contact-detail>svg,.ms-contact-tip>svg{flex:none;color:#e65c50}.ms-contact-detail>div{display:grid;gap:2px}.ms-contact-detail strong,.ms-contact-tip strong{font-size:13px}.ms-contact-detail span,.ms-contact-detail a{font-size:13px;text-decoration:none;overflow-wrap:anywhere}.ms-contact-detail a{color:#a65a55!important}.ms-contact-detail small{font-size:11px;color:#938896}.ms-contact-tip{display:flex;align-items:flex-start;gap:13px;margin:17px 0}.ms-contact-tip p{margin:0;font-size:13px}.ms-contact-resource{display:inline-flex;align-items:center;gap:7px;margin-top:12px;color:#a65a55!important;font-size:13px;font-weight:800;text-decoration:none}.ms-contact-resource-card>a{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #e6ddd2;font-size:13px;font-weight:700;text-decoration:none}.ms-contact-resource-card>a:hover{color:#a65a55}
+.ms-site.ms-dark-mode:has(.ms-info-page){background:#25202d}.ms-dark-mode .ms-info-page{color:#fffdf9}.ms-dark-mode .ms-info-card{background:#302739;border-color:#584a5d;box-shadow:none}.ms-dark-mode .ms-info-card p,.ms-dark-mode .ms-info-intro>p{color:#d5cad7}.ms-dark-mode .ms-info-icon{background:#563a43;color:#ffaaa3}.ms-dark-mode .ms-contact-form input,.ms-dark-mode .ms-contact-form select,.ms-dark-mode .ms-contact-form textarea{background:#261f2e;border-color:#67586b;color:#fffdf9}.ms-dark-mode .ms-about-cta{background:#3b3048}.ms-dark-mode .ms-contact-resource-card>a,.ms-dark-mode .ms-contact-demo-note{border-color:#584a5d}
+@media(max-width:820px){.ms-info-page{padding:32px 0 72px}.ms-contact-layout{grid-template-columns:1fr}.ms-about-collection{flex-wrap:wrap}.ms-about-collection p{flex-basis:calc(100% - 55px)}}
+@media(max-width:600px){.ms-info-intro{margin:30px auto 34px}.ms-info-intro h1{font-size:40px;flex-wrap:wrap}.ms-info-intro>p{font-size:14px}.ms-info-card{padding:23px}.ms-about-mission{padding:25px;gap:15px}.ms-about-steps,.ms-about-principles,.ms-contact-two-col{grid-template-columns:1fr}.ms-about-section{margin-top:42px}.ms-about-cta{align-items:flex-start;flex-direction:column;padding:27px}.ms-contact-form-card{padding:23px}}

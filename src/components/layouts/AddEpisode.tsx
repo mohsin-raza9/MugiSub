@@ -6,6 +6,7 @@ import SubtitleUpload from '../admin/uploads/SubtitleUpload';
 import { uploadAdminMedia } from '@/utils/admin-media-upload';
 import { cleanupAdminMediaReference } from '@/utils/admin-media-cleanup';
 import { saveEpisodeWithRecovery } from '@/lib/episode-recovery';
+import { fetchAllPages } from '@/lib/client-pagination';
 
 // ─── Types ───────────────────────────────────────────────────────────
 type Mode = 'single' | 'bulk';
@@ -87,8 +88,7 @@ const AddEpisode = () => {
   // Fetch Anime list when modal opens
   useEffect(() => {
     if (isOpen) {
-      fetch('/api/admin/anime?select=true')
-        .then(res => res.json())
+      fetchAllPages<{id: string, title: string}>('/api/admin/anime?select=true')
         .then(data => setAnimeList(data))
         .catch(err => console.error("Failed to fetch anime", err));
     }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Plus, X } from 'lucide-react';
 import ImageUpload from '@/components/admin/uploads/ImageUpload';
 import { uploadAdminMedia } from '@/utils/admin-media-upload';
+import { fetchAllPages } from '@/lib/client-pagination';
 
 type Category = string;
 type TitleType = 'Movie' | 'TV' | 'Drama' | 'OVA' | 'ONA' | 'Special';
@@ -71,11 +72,7 @@ export default function TitleEditorModal({ isOpen, titleId, onClose, onSaved }: 
     if (!isOpen) return;
     const controller = new AbortController();
     let current = true;
-    void fetch('/api/admin/anime?select=true', { cache: 'no-store', signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error('Could not load categories.');
-        return response.json() as Promise<{ category?: string | null }[]>;
-      })
+    void fetchAllPages<{ category?: string | null }>('/api/admin/anime?select=true', { cache: 'no-store', signal: controller.signal })
       .then(titles => {
         if (!current) return;
         setKnownCategories([...new Set([...categories.map(({ value }) => value), ...titles.map(title => title.category).filter((value): value is string => Boolean(value))])]);

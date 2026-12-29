@@ -3,8 +3,12 @@ import type { z } from "zod";
 import { embeddedSubtitle, type episodeCreate } from "@/lib/admin-api";
 
 export class InvalidEpisodeSeason extends Error {}
+export class MovieEpisodesNotAllowed extends Error {}
 
 export async function createAdminEpisode(tx: Prisma.TransactionClient, payload: z.output<typeof episodeCreate>, actorId: string) {
+  const anime = await tx.anime.findUnique({ where: { id: payload.animeId }, select: { type: true } });
+  if (!anime) throw new InvalidEpisodeSeason();
+  if (anime.type === "Movie") throw new MovieEpisodesNotAllowed();
   if (payload.seasonId) {
     const season = await tx.season.findUnique({
       where: { id: payload.seasonId, animeId: payload.animeId },

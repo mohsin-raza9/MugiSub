@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, LogOut, Captions } from 'lucide-react';
+import { LayoutDashboard, Clapperboard, Users, LogOut, Captions } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 
 const links = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
+  { href: '/admin/anime', label: 'Titles', icon: Clapperboard },
   { href: '/admin/subtitles', label: 'Subtitles', icon: Captions },
 ];
 

@@ -13,6 +13,17 @@ function loadRoute(path, prisma, fetchFile = async () => {
     isTransientDatabaseError: () => false,
     databaseUnavailableResponse: () => Response.json({ error: 'Service unavailable' }, { status: 503 }),
   };
+  imports['@/lib/pagination'] = {
+    readPagination: url => {
+      const params = new URL(url).searchParams;
+      const pageText = params.get('page') ?? '1';
+      const sizeText = params.get('pageSize') ?? '50';
+      if (!/^[1-9]\d{0,7}$/.test(pageText) || !/^[1-9]\d{0,6}$/.test(sizeText)) return null;
+      const page = Number(pageText); const pageSize = Math.min(100, Number(sizeText));
+      return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize };
+    },
+    paginationHeaders: (total, page, size) => ({ 'X-Total-Count': String(total), 'X-Page': String(page), 'X-Page-Size': String(size), 'X-Total-Pages': String(Math.ceil(total / size)) }),
+  };
   imports['@/lib/subtitle-storage'] = { subtitleDeliveryUrl: signFile };
   imports['@/lib/neon-object-storage'] = { createNeonObjectStorage: storageFactory };
   function load(file) {
@@ -50,6 +61,7 @@ test('public catalogue filters every listing feed and both detail IDs by publica
       ];
     } },
     anime: {
+      async count({ where }) { assert.equal(where.isPublished, true); return 301; },
       async findMany({ where, orderBy, select }) {
         assert.equal(where.isPublished, true);
         assert.equal(select.subtitle, undefined);
@@ -83,6 +95,7 @@ test('public title cards and detail expose only real MugiSub review aggregates',
       return [{ animeId: pub.id, _avg: { rating: 8.666 }, _count: { _all: 3 } }];
     } },
     anime: {
+      async count() { return 1; },
       async findMany() { return [pub]; },
       async findUnique() { return pub; },
     },
@@ -93,6 +106,25 @@ test('public title cards and detail expose only real MugiSub review aggregates',
   const detail = await (await route.GET(get('id=' + pub.id))).json();
   assert.equal(detail.userRating, 8.7);
   assert.equal(detail.userRatingCount, 3);
+});
+
+test('public catalogue caps page size and rejects invalid page boundaries', async () => {
+  let listArgs;
+  const route = loadRoute('src/app/api/anime/route.ts', {
+    anime: {
+      async count() { return 250; },
+      async findMany(args) { listArgs = args; return []; },
+    },
+    subtitle: { async findMany() { return []; } },
+    review: { async groupBy() { return []; } },
+  });
+  const response = await route.GET(get('page=3&pageSize=999'));
+  assert.equal(response.status, 200);
+  assert.equal(listArgs.skip, 200);
+  assert.equal(listArgs.take, 100);
+  assert.equal(response.headers.get('x-total-count'), '250');
+  assert.equal(response.headers.get('x-total-pages'), '3');
+  assert.equal((await route.GET(get('page=0'))).status, 400);
 });
 
 test('subtitle discovery guards the title and direct, standalone and season subtitle lists', async () => {
@@ -111,7 +143,7 @@ test('subtitle discovery guards the title and direct, standalone and season subt
           assert.ok(filter.OR);
         }
         return where.id === pub.id ? {
-          ...pub, type: 'Movie', subtitle: [{ id: 'published-subtitle' }],
+          ...pub, type: 'Movie', subtitle: [{ id: 'published-subtitle' }], seasons: [], episodes: [],
         } : null;
       },
     },

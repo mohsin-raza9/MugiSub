@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminApiError, adminRead, badAdminInput, episodeList, episodeCreate, parseAdminBody } from "@/lib/admin-api";
-import { createAdminEpisode, InvalidEpisodeSeason } from "@/lib/admin-episodes";
+import { createAdminEpisode, InvalidEpisodeSeason, MovieEpisodesNotAllowed } from "@/lib/admin-episodes";
 import { prisma } from "@/lib/prisma";
 import { requireAdminRole } from "@/lib/server-auth";
 
@@ -15,6 +15,7 @@ export async function POST(req: Request) {
     const episode = await prisma.$transaction((tx) => createAdminEpisode(tx, parsed.data, session.user.id));
     return NextResponse.json({ success: true, episode }, { status: 201 });
   } catch (error) {
+    if (error instanceof MovieEpisodesNotAllowed) return badAdminInput("Movie titles cannot have episodes");
     if (error instanceof InvalidEpisodeSeason) return badAdminInput("Season does not belong to this anime");
     return adminApiError(error, "Failed to create Episode record", "An episode with this number already exists for this Anime.");
   }

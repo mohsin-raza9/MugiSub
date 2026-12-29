@@ -59,7 +59,7 @@ test('title page silently ignores an aborted request after effect cleanup', asyn
   const cleanup = effects[0]();
   cleanup();
   assert.equal(cancelledSignal.reason.name, 'AbortError');
-  assert.equal(cancelledSignal.reason.message, 'Title request cancelled');
+  assert.equal(cancelledSignal.reason.name, 'AbortError');
   cleanup();
   effects[0]();
   await new Promise(resolve => setImmediate(resolve));

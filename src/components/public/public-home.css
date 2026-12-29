@@ -64,6 +64,8 @@
 .ms-discovery-strip { @apply flex items-center gap-[10px] flex-wrap; border-block:1px solid #E6DDD2; @apply p-[20px_0]; @apply m-[0_0_50px]; }
 .ms-discovery-strip > span { @apply text-[13px] font-bold; margin-right:auto; }
 .ms-discovery-strip a { @apply min-h-[40px] flex items-center gap-[8px]; @apply p-[8px_12px]; border:1px solid #E6DDD2; @apply rounded-[10px] bg-mugi-surface text-[12px] font-semibold; transition:background .18s,border-color .18s; }
+.ms-discovery-strip a { position:relative; }
+.ms-discovery-strip a + a::before { content:''; position:absolute; left:-6px; top:50%; height:24px; border-left:1px solid #bca6a4; transform:translateY(-50%); }
 .ms-discovery-strip a:hover { background:#f0e5dd; @apply border-[#bca6a4]; }
 .ms-dark-mode .ms-site:has(.ms-home) { background:#1f1a27; @apply text-mugi-cream; }
 .ms-dark-mode .ms-header { @apply bg-mugi-footer text-mugi-surface border-[#ffffff20]; }
@@ -73,7 +75,7 @@
 .ms-dark-mode .ms-step p,.ms-dark-mode .ms-section-heading p:not(.ms-eyebrow),.ms-dark-mode .ms-empty p { @apply text-[#d2c8d4]; }
 .ms-dark-mode .ms-home .ms-filter-bar,.ms-dark-mode .ms-home .ms-empty,.ms-dark-mode .ms-discovery-strip a { background:#2b2434; @apply text-mugi-cream border-[#ffffff24]; }
 .ms-dark-mode .ms-home .ms-how,.ms-dark-mode .ms-home .ms-step { @apply border-[#ffffff24]; }
-.ms-dark-mode .ms-home .ms-final { background:#342c3b; @apply text-mugi-cream; }
+.ms-dark-mode .ms-home .ms-final { background-color:#342c3b; @apply text-mugi-cream; }
 .ms-dark-mode .ms-home .ms-final p:not(.ms-eyebrow) { @apply text-[#d2c8d4]; }
 @media(max-width:1050px) {
   .ms-home .ms-hero { @apply p-[38px] gap-[16px]; }
@@ -127,9 +129,10 @@
 .ms-discovery-strip a,.ms-dark-mode .ms-home .ms-discovery-strip a { @apply bg-transparent border-0; }
 .ms-discovery-strip a svg { @apply text-mugi-coral; }
 .ms-home .ms-step > svg { @apply text-mugi-coral; }
-.ms-home .ms-final { @apply block min-h-[270px]; @apply p-[43px_48px]; background-image:linear-gradient(90deg,#f7f3eb 0%,#f7f3ebf5 34%,#f7f3eb20 75%),url('/mugisub-discovery.jpg'); background-size:cover; background-position:center,right center; }
+.ms-home .ms-final { @apply block min-h-[270px]; @apply p-[43px_48px]; background-image:url('/puzzles/mugisub-anime-section-background-8k.png'); background-size:cover; background-position:center right; }
 .ms-home .ms-final > div { @apply max-w-[530px]; }
 .ms-home .ms-final .ms-button { @apply mt-[22px]; }
+.ms-home .ms-final .ms-button { color:#fff; }
 .ms-home-shelves { @apply p-[35px_0_18px]; }
 .ms-poster-shelf { @apply p-[25px_0_36px]; border-bottom:1px solid #E6DDD2; }
 .ms-shelf-heading { @apply flex; align-items:end; @apply justify-between gap-[20px] mb-[20px]; }
@@ -150,8 +153,8 @@
 .ms-shelf-rail .ms-card-meta { @apply mt-[4px] text-[#6c6270]; }
 .ms-shelf-empty { @apply p-[25px_0]; @apply text-[#6c6270] text-[14px]; }
 .ms-dark-mode .ms-language-control { @apply text-mugi-surface border-[#ffffff30]; }
-.ms-dark-mode .ms-home .ms-final { background-image:linear-gradient(90deg,#2B223A 0%,#2B223Af0 36%,#2B223A30 80%),url('/mugisub-discovery.jpg'); }
-@media(max-width:760px) { .ms-header-inner { @apply min-h-[68px]; } .ms-brand img { @apply h-[31px]; } .ms-shelf-rail { grid-auto-columns:160px; } .ms-shelf-heading { align-items:start; } .ms-home .ms-final { background-image:linear-gradient(90deg,#f7f3ebf5,#f7f3ebaa),url('/mugisub-discovery.jpg'); @apply p-[32px]; } }
+.ms-dark-mode .ms-home .ms-final { background-image:none; }
+@media(max-width:760px) { .ms-header-inner { @apply min-h-[68px]; } .ms-brand img { @apply h-[31px]; } .ms-shelf-rail { grid-auto-columns:160px; } .ms-shelf-heading { align-items:start; } .ms-home .ms-final { background-image:none; @apply p-[32px]; } }
 @media(max-width:480px) { .ms-header-inner { @apply gap-[7px] px-[14px]; } .ms-brand img { @apply h-[22px]; } .ms-language-control { @apply min-h-[36px] px-[5px]; } .ms-language-control select { @apply max-w-[48px]; } .ms-theme-button { @apply w-[36px] h-[36px]; } .ms-menu-button { @apply p-[6px]; } .ms-shelf-rail { grid-auto-columns:140px; } .ms-shelf-actions button { @apply hidden; } .ms-shelf-actions a { margin-right:0; } .ms-home .ms-final { @apply p-[28px]; } }
 
 /* Public homepage refinements */

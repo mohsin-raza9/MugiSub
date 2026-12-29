@@ -7,7 +7,7 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const sessionHeader = new Headers({ cookie: "test-session" });
 
-function loadAdminRoutes(role, { banned = false, impersonated = false, failSession = false, storageFetch, failAuditAt = 0 } = {}) {
+function loadAdminRoutes(role, { banned = false, impersonated = false, failSession = false, storageFetch, failAuditAt = 0, titleType = "TV", duplicateSubtitle = false, episodeAnimeId = "record-1", failSubtitleUpdate = false } = {}) {
   const writes = [];
   const audits = [];
   const calls = [];
@@ -22,8 +22,12 @@ function loadAdminRoutes(role, { banned = false, impersonated = false, failSessi
       calls.push(table);
       if (table === "user" && where.id === "actor-1") return { role, banned };
       if (table === "subtitle") return { ...catalogueRecord, isPublished: false, episode: null, mediaAssets: [] };
+      if (table === "anime") return { ...catalogueRecord, type: titleType, isPublished: false, _count: { seasons: 0, episodes: 0 }, mediaAssets: [] };
+      if (table === "season") return { ...catalogueRecord, anime: { type: titleType }, episodes: [] };
+      if (table === "episode") return { ...catalogueRecord, animeId: episodeAnimeId };
       return table === "user" ? userRecord : { ...catalogueRecord, mediaAssets: [] };
     },
+    findFirst: async () => duplicateSubtitle ? { id: "existing-subtitle" } : null,
     count: async () => { calls.push(table); return 0; },
     create: async ({ data }) => {
       calls.push(table);
@@ -36,6 +40,7 @@ function loadAdminRoutes(role, { banned = false, impersonated = false, failSessi
     },
     update: async ({ data }) => {
       calls.push(table);
+      if (table === "subtitle" && failSubtitleUpdate) throw new Error("Mock database transaction failure");
       writes.push(data);
       const updated = { ...(table === "user" ? userRecord : catalogueRecord), ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) };
       if (table === "user") userRecord = updated;
@@ -390,4 +395,66 @@ test("Multipart replacement requires storage success and resets the previous fil
   const { subtitleDeliveryUrl } = fixture.load("src/lib/subtitle-storage.ts");
   assert.match(subtitleDeliveryUrl(written.fileUrl), /\/authenticated\/s--[\w-]{8}--\//);
   assert.throws(() => subtitleDeliveryUrl(written.fileUrl.replace("admin_upload", "other")));
+});
+
+test("failed Cloudinary subtitle replacement attempts to remove the newly uploaded file", async () => {
+  let deleteAttempted = false;
+  const fixture = loadAdminRoutes("Developer", {
+    failSubtitleUpdate: true,
+    storageFetch: async (url, options) => {
+      if (url.endsWith("/raw/destroy")) {
+        deleteAttempted = true;
+        assert.equal(options.body.get("type"), "authenticated");
+        assert.match(options.body.get("public_id"), /^admin_upload\/subtitles\/[a-f0-9-]+\.srt$/);
+        return Response.json({ result: "ok" });
+      }
+      const body = options.body;
+      return Response.json({ bytes: body.get("file").size, resource_type: "raw", type: "authenticated", public_id: body.get("public_id") });
+    },
+  });
+  const response = await fixture.load("src/app/api/admin/subtitle/[id]/route.ts").PATCH(
+    uploadRequest("replacement.srt", "1\n00:00:01,000 --> 00:00:02,000\nText"),
+    { params: Promise.resolve({ id: "record-1" }) },
+  );
+  assert.equal(response.status, 500);
+  assert.equal(deleteAttempted, true);
+  assert.equal(fixture.writes.length, 0);
+});
+
+test("Movie titles reject episode create and bulk create", async () => {
+  const fixture = loadAdminRoutes("Developer", { titleType: "Movie" });
+  const single = await invoke(fixture, "episode", "POST", episode);
+  assert.equal(single.status, 400);
+  assert.match((await single.json()).error, /Movie titles cannot have episodes/);
+  const bulk = await invoke(fixture, "episode/bulk", "POST", [episode]);
+  assert.equal(bulk.status, 207);
+  assert.match((await bulk.json()).results[0].error, /Movie titles cannot have episodes/);
+  assert.equal(fixture.writes.some((write) => write?.animeId === "record-1" && write?.episodeNumber), false);
+  assert.equal((await invoke(fixture, "episode/[id]", "PATCH", { title: "Changed" })).status, 400);
+  assert.equal((await invoke(fixture, "season", "POST", season)).status, 400);
+});
+
+test("subtitle creation rejects duplicate metadata and mismatched episode ownership", async () => {
+  const payload = { animeId: "record-1", episodeId: "record-1", language: "en", languageName: "English", format: "SRT", fileSizeKb: 3, versionLabel: "v1" };
+  const duplicate = loadAdminRoutes("Developer", { duplicateSubtitle: true });
+  const duplicateResponse = await invoke(duplicate, "subtitle", "POST", payload);
+  assert.equal(duplicateResponse.status, 409);
+  assert.match((await duplicateResponse.json()).error, /same title, episode, language/);
+  assert.equal(duplicate.writes.length, 0);
+
+  const mismatch = loadAdminRoutes("Developer", { episodeAnimeId: "another-title" });
+  assert.equal((await invoke(mismatch, "subtitle", "POST", payload)).status, 400);
+  assert.equal(mismatch.writes.length, 0);
+});
+
+test("admin title and subtitle lists cap page size and expose stable pagination metadata", async () => {
+  const fixture = loadAdminRoutes("Developer");
+  const animeResponse = await invoke(fixture, "anime", "GET", undefined, "record-1", "?page=1&pageSize=10000");
+  assert.equal(animeResponse.status, 200);
+  assert.equal(animeResponse.headers.get("x-page-size"), "100");
+  const subtitleResponse = await invoke(fixture, "subtitle", "GET", undefined, "record-1", "?page=2&pageSize=500");
+  assert.equal(subtitleResponse.status, 200);
+  assert.equal(subtitleResponse.headers.get("x-page"), "2");
+  assert.equal(subtitleResponse.headers.get("x-page-size"), "100");
+  assert.equal((await invoke(fixture, "anime", "GET", undefined, "record-1", "?page=0")).status, 400);
 });
