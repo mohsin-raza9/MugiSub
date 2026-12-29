@@ -94,15 +94,8 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
 
         const res = await authPromise;
         if (res.error) {
-          const message = res.error.message?.toLowerCase() || '';
-          if (message.includes('email not verified')) {
-            if (isEmail) setPendingEmail(cleanIdentifier);
-            setError(isEmail ? "Please verify your email first. You can request a new verification link below." : "Please verify your email before signing in. Use your email address to resend the verification link.");
-          } else if (message.includes('banned') || message.includes('disabled')) {
-            setError("This account is disabled. Contact support if you think this is a mistake.");
-          } else {
-            setError("Invalid email, username, or password.");
-          }
+          // Keep credentials, verification, and account status indistinguishable.
+          setError("Unable to sign in with those details. Check them and try again.");
         } else {
           router.push(getAuthDestination());
           router.refresh();
@@ -141,12 +134,8 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
         });
 
         if (res.error) {
-          const errMsg = res.error.message || "";
-          if (errMsg.toLowerCase().includes("user already exists") || errMsg.toLowerCase().includes("email already exists")) {
-            setError("That email is already registered. Sign in or use a different email address.");
-          } else {
-            setError(errMsg || "Registration failed. Please try again.");
-          }
+          // Do not reveal whether an email is already attached to an account.
+          setError("We couldn’t create the account with those details. Check them or try signing in.");
         } else {
           if (emailVerificationRequired) {
             setPendingEmail(cleanEmail);
@@ -177,8 +166,12 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
         setSuccessMsg("If an account matches that email address, a password reset link has been dispatched.");
         setMode("login");
       }
-    } catch (err: any) {
-      setError(err?.message || "An unexpected system error occurred. Please try again.");
+    } catch {
+      setError(mode === "login"
+        ? "Unable to sign in right now. Please try again."
+        : mode === "register"
+          ? "We couldn’t create the account right now. Please try again."
+          : "We couldn’t process that request right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -228,9 +221,17 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
   };
 
   const handleLogout = async () => {
-    await authClient.signOut();
-    router.push("/");
-    router.refresh();
+    try {
+      const result = await authClient.signOut();
+      if (result.error) {
+        setError("Sign out could not be completed. Please try again.");
+        return;
+      }
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setError("Sign out could not be completed. Please try again.");
+    }
   };
 
   const verificationAddress = emailVerificationRequired
@@ -269,6 +270,8 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
         {session ? (
           /* Profile / Welcome View if user is already logged in */
           <div className="p-4 flex flex-col gap-3">
+            {error && <div role="alert" className="mugi-auth-message is-error">{error}</div>}
+            {successMsg && <div role="status" className="mugi-auth-message is-success">{successMsg}</div>}
             <div className="mugi-auth-account-summary">
               <div className="mugi-auth-account-status"><span>Signed in</span><ShieldCheck size={17} /></div>
               <dl>
