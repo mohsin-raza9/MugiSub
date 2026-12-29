@@ -23,6 +23,15 @@ const authSecret = process.env.BETTER_AUTH_SECRET;
 if (!authSecret?.trim()) {
   throw new Error("BETTER_AUTH_SECRET must be configured");
 }
+if (process.env.NODE_ENV === "production") {
+  const configuredAuthUrl = process.env.BETTER_AUTH_URL?.trim();
+  if (!configuredAuthUrl) throw new Error("BETTER_AUTH_URL must be configured in production");
+  try {
+    if (new URL(configuredAuthUrl).protocol !== "https:") throw new Error();
+  } catch {
+    throw new Error("BETTER_AUTH_URL must be an HTTPS origin in production");
+  }
+}
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -56,7 +65,15 @@ export const auth = betterAuth({
   rateLimit: {
     enabled: true,
     window: 60,
-    max: 100,
+    max: 30,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-in/username": { window: 60, max: 5 },
+      "/sign-in/social": { window: 60, max: 10 },
+      "/sign-up/email": { window: 60, max: 3 },
+      "/request-password-reset": { window: 60, max: 3 },
+      "/send-verification-email": { window: 60, max: 3 },
+    },
   },
 
   session: {
@@ -67,6 +84,8 @@ export const auth = betterAuth({
       maxAge: 5 * 60,
     },
   },
+
+  trustedOrigins: [baseURL],
 
   account: {
     accountLinking: {

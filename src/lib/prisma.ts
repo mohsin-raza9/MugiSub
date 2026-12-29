@@ -9,6 +9,9 @@ const globalForPrisma = globalThis as unknown as {
 const createPrismaClient = () => {
   // Try to use DATABASE_URL from process.env if available
   const connectionString = process.env.DATABASE_URL;
+  if (!connectionString && process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_URL must be configured in production");
+  }
   
   if (!connectionString) {
     // During Next.js build, process.env.DATABASE_URL might not be fully loaded or 
