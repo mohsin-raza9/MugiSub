@@ -1,9 +1,11 @@
 import { canAccessAdmin, type AdminScope } from "@/lib/admin-permissions";
+import { assertProductionAuthURL } from "@/lib/auth-config";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 
 export async function getCurrentSession() {
+  assertProductionAuthURL();
   return auth.api.getSession({
     headers: await headers(),
     query: { disableCookieCache: true },
