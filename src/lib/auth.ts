@@ -9,13 +9,10 @@ import { hashPassword, verifyPassword } from "@/lib/hash";
 import { sendVerificationEmail, sendPasswordResetEmail } from "@/lib/email";
 import { createAuditLog } from "@/lib/audit";
 import { passwordErrorMessage, passwordRegex } from "@/lib/validation";
-import { isEmailVerificationRequired } from "@/lib/auth-config";
+import { isEmailVerificationRequired, resolveAuthBaseURL } from "@/lib/auth-config";
 import { canLinkGoogleToLocalAccount } from "@/lib/google-oauth";
 
-const baseURL =
-  process.env.BETTER_AUTH_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+const baseURL = resolveAuthBaseURL();
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 const requireEmailVerification = isEmailVerificationRequired();
@@ -23,15 +20,6 @@ const requireEmailVerification = isEmailVerificationRequired();
 const authSecret = process.env.BETTER_AUTH_SECRET;
 if (!authSecret?.trim()) {
   throw new Error("BETTER_AUTH_SECRET must be configured");
-}
-if (process.env.NODE_ENV === "production") {
-  const configuredAuthUrl = process.env.BETTER_AUTH_URL?.trim();
-  if (!configuredAuthUrl) throw new Error("BETTER_AUTH_URL must be configured in production");
-  try {
-    if (new URL(configuredAuthUrl).protocol !== "https:") throw new Error();
-  } catch {
-    throw new Error("BETTER_AUTH_URL must be an HTTPS origin in production");
-  }
 }
 
 export const auth = betterAuth({

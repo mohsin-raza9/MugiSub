@@ -293,3 +293,84 @@
   .option, .actions button { transition: none; }
   .section[data-game-stage='quiz'] .option:hover, .section[data-game-stage='quiz'] .option:focus-visible { transform: none; }
 }
+
+@media (max-width: 700px) {
+  .section[data-game-stage='quiz'] .header {
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 16px;
+  }
+  .section[data-game-stage='quiz'] .header h2 {
+    max-width: 100%;
+    font-size: clamp(27px, 7.7vw, 36px);
+    line-height: 1.08;
+    overflow-wrap: anywhere;
+  }
+  .section[data-game-stage='quiz'] .header p {
+    max-width: 100%;
+    font-size: 13px;
+  }
+  .section[data-game-stage='quiz'] .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    width: 100%;
+  }
+  .section[data-game-stage='quiz'] .artwork {
+    width: 100%;
+    max-height: none;
+    aspect-ratio: 4 / 3;
+  }
+  .section[data-game-stage='quiz'] .artwork img {
+    object-fit: cover;
+    object-position: center center;
+  }
+  .section[data-game-stage='quiz'] .options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    padding: 8px;
+  }
+  .section[data-game-stage='quiz'] .option {
+    align-items: center;
+    gap: 7px;
+    min-height: 68px;
+    padding: 9px 10px;
+  }
+  .section[data-game-stage='quiz'] .option span {
+    display: block;
+    flex: 1 1 auto;
+    width: 0;
+    overflow: hidden;
+  }
+  .section[data-game-stage='quiz'] .option strong {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .section[data-game-stage='quiz'] .option small {
+    display: block;
+    max-width: 100%;
+    margin: 3px 0 0;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .section[data-game-stage='quiz'] .option svg {
+    width: 16px;
+  }
+}
+
+@media (max-width: 390px) {
+  .section[data-game-stage='quiz'] { padding: 14px; }
+  .section[data-game-stage='quiz'] .options { gap: 7px; padding: 7px; }
+  .section[data-game-stage='quiz'] .option { gap: 5px; min-height: 66px; padding: 8px; }
+  .section[data-game-stage='quiz'] .option strong { font-size: 13px; }
+  .section[data-game-stage='quiz'] .option small { font-size: 10px; }
+}

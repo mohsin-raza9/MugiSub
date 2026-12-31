@@ -6,6 +6,8 @@ import { prisma } from '@/lib/prisma';
 import { requireAdminRole } from '@/lib/server-auth';
 import { databaseUnavailableResponse, isTransientDatabaseError } from '@/lib/database-errors';
 
+export const dynamic = 'force-dynamic';
+
 const categories: SubtitleCategory[] = ['Movie', 'TV Series', 'Drama', 'Anime'];
 const responseInit = { headers: { 'Cache-Control': 'private, no-store' } };
 
