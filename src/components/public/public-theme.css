@@ -60,6 +60,46 @@
   background-image: url('/puzzles/mugisub-anime-section-background-8k.png');
 }
 
+@media (max-width: 639px) {
+  .ms-home .ms-final {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 40px 16px;
+    margin-bottom: 42px;
+  }
+  .ms-home .ms-final::before {
+    background-image: linear-gradient(90deg, rgba(247,243,235,.38) 0%, rgba(247,243,235,.24) 70%, rgba(247,243,235,.08) 100%), url('/puzzles/mugisub-anime-section-background-8k.png');
+    background-position: 18% center;
+    background-size: cover;
+  }
+  .ms-home .ms-final > div {
+    width: 100%;
+    max-width: 530px;
+    min-width: 0;
+    margin-inline: auto;
+  }
+  .ms-home .ms-final h2 {
+    max-width: 14ch;
+    font-size: clamp(32px, 8vw, 40px);
+    line-height: 1.08;
+    overflow-wrap: anywhere;
+  }
+  .ms-home .ms-final p:not(.ms-eyebrow) {
+    max-width: 38ch;
+    color: #2b223a;
+    overflow-wrap: anywhere;
+    text-shadow: 0 1px 1px rgba(247,243,235,.55);
+  }
+  .ms-home .ms-final .ms-button {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+}
+
 .ms-dark-mode .ms-site,
 .ms-dark-mode .ms-site:has(.ms-home) {
   @apply bg-base-200 text-base-content;
