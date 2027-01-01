@@ -12,8 +12,12 @@ import AdminShell from "@/components/admin/AdminShell";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.mugisub.com"),
-  title: { default: "MugiSub — Find your next subtitle", template: "%s | MugiSub" },
-  description: "Discover titles and download subtitles with MugiSub.",
+  title: {
+    default: "MugiSub — Discover and Download Subtitles",
+    template: "%s | MugiSub",
+  },
+  description:
+    "MugiSub helps you discover anime titles and download subtitles for the stories you love.",
   alternates: { canonical: "/" },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
