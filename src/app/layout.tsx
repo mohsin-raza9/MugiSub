@@ -20,8 +20,8 @@ export const metadata: Metadata = {
     "MugiSub helps you discover anime titles and download subtitles for the stories you love.",
   alternates: { canonical: "/" },
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-    apple: "/icon.svg",
+    icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }],
+    apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
   },
 };
 
