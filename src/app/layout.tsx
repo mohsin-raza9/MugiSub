@@ -11,8 +11,14 @@ import PublicSiteShell from "@/components/public/PublicSiteShell";
 import AdminShell from "@/components/admin/AdminShell";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.mugisub.com"),
   title: { default: "MugiSub — Find your next subtitle", template: "%s | MugiSub" },
   description: "Discover titles and download subtitles with MugiSub.",
+  alternates: { canonical: "/" },
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({
