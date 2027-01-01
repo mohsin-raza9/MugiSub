@@ -12,16 +12,30 @@ export function isEmailVerificationRequired(env: AuthEnvironment = process.env):
   return env.AUTH_REQUIRE_EMAIL_VERIFICATION?.trim().toLowerCase() !== "false";
 }
 
+function normalizeAuthOrigin(value: string): string {
+  const parsed = new URL(value);
+  return parsed.origin;
+}
+
 /**
  * Resolve a usable Better Auth base URL without throwing during Next.js build
  * or module evaluation. Production validation is performed at request time.
+ *
+ * Better Auth uses this value to construct OAuth callback URLs. Returning only
+ * the origin prevents trailing slashes or accidental path segments from
+ * producing a different Google redirect_uri.
  */
 export function resolveAuthBaseURL(env: AuthEnvironment = process.env): string {
-  return (
+  const candidate =
     env.BETTER_AUTH_URL?.trim() ||
     env.NEXT_PUBLIC_APP_URL?.trim() ||
-    (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : "http://localhost:3000")
-  );
+    (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : "http://localhost:3000");
+
+  try {
+    return normalizeAuthOrigin(candidate);
+  } catch {
+    return candidate;
+  }
 }
 
 /**
@@ -41,10 +55,10 @@ export function assertProductionAuthURL(env: AuthEnvironment = process.env): str
   }
 
   try {
-    if (new URL(configuredAuthURL).protocol !== "https:") throw new Error();
+    const normalized = normalizeAuthOrigin(configuredAuthURL);
+    if (new URL(normalized).protocol !== "https:") throw new Error();
+    return normalized;
   } catch {
     throw new Error("BETTER_AUTH_URL must be an HTTPS origin in production");
   }
-
-  return configuredAuthURL;
 }
