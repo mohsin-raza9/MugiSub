@@ -37,7 +37,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         })}
       </nav>
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E6DDD2] pt-4 lg:mt-auto">
-        <div className="min-w-0"><p className="truncate text-xs font-semibold">{session?.user?.name || 'Admin session'}</p><p className="truncate text-[11px] text-[#766B7C]">{session?.user?.role || 'Administrator'}</p></div>
+        <div className="min-w-0"><p className="truncate text-xs font-semibold">{session?.user?.name || 'Admin session'}</p><p className="truncate text-[11px] text-[#766B7C]">{session?.user?.email || 'No email available'}</p><p className="truncate text-[10px] text-[#8C7B87]">{session?.user?.role || 'Administrator'}</p></div>
         <button type="button" onClick={() => void authClient.signOut().then(() => { window.location.href = '/'; })} aria-label="Sign out" className="grid size-9 shrink-0 place-items-center rounded-full border border-[#E6DDD2] text-[#554A5E] transition-colors hover:border-[#2B223A] hover:bg-[#2B223A] hover:text-white"><LogOut size={16} /></button>
       </div>
     </aside>
