@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import "./globals.css";
+import "../components/auth-page.css";
 import "../components/public/info-pages.css";
 import "./admin.css";
 import Sidebar from "@/components/Sidebar";
