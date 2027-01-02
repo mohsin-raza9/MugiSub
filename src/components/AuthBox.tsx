@@ -147,8 +147,19 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
         });
 
         if (res.error) {
-          // Do not reveal whether an email is already attached to an account.
-          setError("We couldn’t create the account with those details. Check them or try signing in.");
+          const errorCode = String(res.error.code || '').toUpperCase();
+          const errorMessage = String(res.error.message || '').toLowerCase();
+          const accountAlreadyExists =
+            errorCode === 'USER_ALREADY_EXISTS' ||
+            errorCode === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' ||
+            errorCode === 'EMAIL_ALREADY_EXISTS' ||
+            errorMessage.includes('already exists') ||
+            errorMessage.includes('already registered') ||
+            errorMessage.includes('email already');
+
+          setError(accountAlreadyExists
+            ? "This email is already registered. Please sign in."
+            : "We couldn’t create the account with those details. Please check them and try again.");
         } else {
           if (emailVerificationRequired) {
             setPendingEmail(cleanEmail);
