@@ -1,4 +1,3 @@
-import './auth-page.css';
 import Link from 'next/link';
 
 export default function AuthPageLayout({ children }: { children: React.ReactNode }) {
