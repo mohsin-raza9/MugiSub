@@ -6,9 +6,8 @@ export type AuthEnvironment = {
   VERCEL_URL?: string;
 };
 
-/** Email verification is mandatory in production and enabled by default elsewhere. */
+/** Email verification is enabled by default and can be disabled explicitly. */
 export function isEmailVerificationRequired(env: AuthEnvironment = process.env): boolean {
-  if (env.NODE_ENV === "production") return true;
   return env.AUTH_REQUIRE_EMAIL_VERIFICATION?.trim().toLowerCase() !== "false";
 }
 
