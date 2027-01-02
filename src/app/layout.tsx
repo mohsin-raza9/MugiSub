@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import "./globals.css";
+import "../components/auth-page.css";
 import "../components/public/info-pages.css";
 import "./admin.css";
 import Sidebar from "@/components/Sidebar";
@@ -20,8 +21,8 @@ export const metadata: Metadata = {
     "MugiSub helps you discover anime titles and download subtitles for the stories you love.",
   alternates: { canonical: "/" },
   icons: {
-    icon: [{ url: "/icon.png?v=full", type: "image/png", sizes: "any" }],
-    apple: [{ url: "/icon.png?v=full", type: "image/png" }],
+    icon: [{ url: "/favicon.png", type: "image/png", sizes: "512x512" }],
+    apple: [{ url: "/favicon.png", type: "image/png", sizes: "512x512" }],
   },
 };
 
