@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ChevronDown, ChevronRight, Edit, Trash2, Film, Video, Clapperboard, LayoutList, Loader2, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, ChevronRight, Edit, Trash2, Film, Video, Clapperboard, LayoutList, Loader2, Plus, Search, FileText } from 'lucide-react';
 import ConfirmModal from '@/components/admin/ui/ConfirmModal';
 import TitleEditorModal from '@/components/admin/ui/TitleEditorModal';
 import TitleStructureModal from '@/components/admin/ui/TitleStructureModal';
@@ -9,13 +10,15 @@ import EditSeasonModal from '@/components/admin/ui/EditSeasonModal';
 import EditEpisodeModal from '@/components/admin/ui/EditEpisodeModal';
 import { fetchAllPages } from '@/lib/client-pagination';
 
-type Episode = { id: string, episodeNumber: number, title: string, description: string };
+type Episode = { id: string, episodeNumber: number, title: string, description: string, _count?: { subtitles: number } };
 type Season = { id: string, number: number, title: string, episodes: Episode[] };
-type Anime = { id: string, title: string, type: string, category?: string | null, status: string, isPublished: boolean, releaseDate?: string | null, seasons: Season[], episodes: Episode[] };
+type Anime = { id: string, title: string, type: string, category?: string | null, status: string, isPublished: boolean, releaseDate?: string | null, seasons: Season[], episodes: Episode[], _count?: { subtitle: number } };
 
 export default function AnimeAdminPage() {
     const [animeList, setAnimeList] = useState<Anime[]>([]);
     const [loading, setLoading] = useState(true);
+    const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
 
     // Confirm modal state
     const [confirmOpen, setConfirmOpen] = useState(false);
@@ -46,7 +49,7 @@ export default function AnimeAdminPage() {
             queueMicrotask(() => setLoading(true));
         }
         try {
-            const data = await fetchAllPages<Anime>('/api/admin/anime');
+            const data = await fetchAllPages<Anime>('/api/admin/anime?withSubtitlesOnly=true');
             setAnimeList(data);
             setActionError('');
             return true;
@@ -64,6 +67,18 @@ export default function AnimeAdminPage() {
         };
         void load();
     }, []);
+
+    const subtitleCount = (anime: Anime) =>
+        (anime._count?.subtitle || 0) +
+        anime.episodes.reduce((total, episode) => total + (episode._count?.subtitles || 0), 0) +
+        anime.seasons.reduce((total, season) => total + season.episodes.reduce((sum, episode) => sum + (episode._count?.subtitles || 0), 0), 0);
+
+    const visibleAnime = animeList.filter((anime) => {
+        const query = search.trim().toLocaleLowerCase();
+        const matchesSearch = !query || [anime.title, anime.category, anime.type].filter(Boolean).some((value) => value!.toLocaleLowerCase().includes(query));
+        const matchesStatus = statusFilter === 'all' || (statusFilter === 'published' ? anime.isPublished : !anime.isPublished);
+        return matchesSearch && matchesStatus;
+    });
 
     const handleDeleteConfirm = async () => {
         if (confirmConfig?.onConfirm) {
@@ -216,11 +231,12 @@ export default function AnimeAdminPage() {
         const [expanded, setExpanded] = useState(false);
         const hasChildren = anime.type === 'TV' || anime.type === 'Drama' || (anime.seasons?.length > 0) || (anime.episodes?.length > 0);
         const isMovie = anime.type === 'Movie';
+        const uploadedSubtitles = subtitleCount(anime);
 
         return (
-            <div className="flex flex-col mb-2">
+            <div className="group flex flex-col overflow-hidden rounded-2xl border border-[#E6DDD2] bg-[#FFFDF9] shadow-[0_5px_18px_#2b223a0a] transition hover:-translate-y-0.5 hover:shadow-[0_12px_26px_#2b223a12]">
                 <div
-                    className={`flex items-center justify-between py-3 px-4 bg-[#bdbfc3] shadow-[0_1px_3px_0_rgba(0,0,0,0.4)] hover:bg-[#9fa2a8] border-l-4 cursor-pointer transition-colors rounded-sm ${
+                    className={`flex items-center justify-between gap-4 border-l-4 bg-[#FFFDF9] px-4 py-4 cursor-pointer transition-colors ${
                         anime.status === 'Airing'
                             ? 'border-[#009135]'
                             : anime.status === 'Upcoming'
@@ -242,14 +258,14 @@ export default function AnimeAdminPage() {
                             <Film size={20} className="text-gray-500 shrink-0" />
                         )}
                         <div>
-                            <h3 className="text-sm font-bold text-[#3b4358]">{anime.title}</h3>
-                            <div className="flex items-center gap-2 mt-1">
-                                <span className="text-[10px] uppercase font-bold bg-[#3b4358] px-1.5 py-0.5 rounded text-gray-300 border border-[#4b5368]">
+                            <h3 className="truncate text-base font-semibold text-[#2B223A]">{anime.title}</h3>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className="rounded-full bg-[#2B223A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#FFFDF9]">
                                     {anime.category || anime.type}
                                 </span>
-                                {anime.releaseDate && <span className="text-[10px] text-[#3b4358]">{new Date(anime.releaseDate).getUTCFullYear()}</span>}
-                                <span className={`text-[10px] font-semibold ${anime.isPublished ? 'text-[#28794B]' : 'text-[#8C5D18]'}`}>{anime.isPublished ? 'Published' : 'Draft'}</span>
-                                <span className={`text-[10px] font-bold px-1.5 py-0.5 uppercase border rounded ${
+                                {anime.releaseDate && <span className="text-xs text-[#766B7C]">{new Date(anime.releaseDate).getUTCFullYear()}</span>}
+                                <span className={`text-xs font-semibold ${anime.isPublished ? 'text-[#28794B]' : 'text-[#8C5D18]'}`}>{anime.isPublished ? 'Published' : 'Draft'}</span>
+                                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
                                     anime.status === 'Airing'
                                         ? 'text-[#009135] border-[#009135]/30 bg-[#009135]/10'
                                         : anime.status === 'Upcoming'
@@ -258,6 +274,7 @@ export default function AnimeAdminPage() {
                                 }`}>
                                     {anime.status}
                                 </span>
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#F1EBE2] px-2 py-0.5 text-[10px] font-semibold text-[#554A5E]"><FileText size={11} /> {uploadedSubtitles} subtitle{uploadedSubtitles === 1 ? '' : 's'}</span>
                                 {!isMovie && (
                                     <span className="text-[10px] font-mono text-gray-400 bg-[#3b4358] px-1.5 py-0.5 rounded">
                                         {(anime.seasons?.length || 0) + (anime.episodes?.length || 0)} items
@@ -266,7 +283,10 @@ export default function AnimeAdminPage() {
                             </div>
                         </div>
                     </div>
-                    <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                    <div className="flex shrink-0 items-center gap-1" onClick={e => e.stopPropagation()}>
+                        <Link href="/admin/subtitles" className="hidden items-center gap-1 rounded-lg border border-[#E6DDD2] px-2.5 py-2 text-xs font-semibold text-[#554A5E] hover:bg-[#F7F3EB] sm:inline-flex" title="Manage uploaded subtitles">
+                            <FileText size={14} /> Subtitles
+                        </Link>
                         <button
                                 onClick={() => {
                                     setTitleEditorId(anime.id);
@@ -308,17 +328,33 @@ export default function AnimeAdminPage() {
     };
 
     return (
-        <div className="mt-5 flex h-[calc(100vh-60px)] flex-col">
+        <div className="mt-5 flex min-h-[calc(100vh-60px)] flex-col">
             {actionError && <p role="alert" className="mb-3 rounded-xl border border-[#E7C8C3] bg-[#FFF0ED] px-4 py-3 text-sm text-[#873F39]">{actionError}</p>}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#43384d] pb-4">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[#E6DDD2] pb-5">
                 <div>
                     <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#E87970]">Catalogue management</p>
-                    <h1 className="mt-1 text-xl font-semibold text-[#FFFDF9]">Titles</h1>
-                    <p className="mt-1 text-xs text-[#B8AFBF]">Manage title metadata, posters, and publication status.</p>
+                    <h1 className="mt-1 text-3xl font-semibold text-[#2B223A]">Titles</h1>
+                    <p className="mt-2 max-w-2xl text-sm text-[#766B7C]">Only titles with an uploaded subtitle appear here. Manage the title structure and jump straight to subtitle management.</p>
                 </div>
                 <button type="button" onClick={() => { setTitleEditorId(null); setTitleEditorOpen(true); }} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF665B] px-4 text-sm font-semibold text-[#2B223A] transition-colors hover:bg-[#FF8178] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFDF9]">
                     <Plus size={16} className="mr-2" /> Add title
                 </button>
+            </div>
+            <div className="mb-5 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_auto]">
+                <label className="relative block">
+                    <span className="sr-only">Search uploaded titles</span>
+                    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8C7B87]" />
+                    <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search uploaded titles" className="min-h-11 w-full rounded-xl border border-[#E6DDD2] bg-[#FFFDF9] pl-9 pr-3 text-sm text-[#2B223A] outline-none focus:border-[#2B223A]" />
+                </label>
+                <label className="block">
+                    <span className="sr-only">Filter titles by status</span>
+                    <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-h-11 w-full rounded-xl border border-[#E6DDD2] bg-[#FFFDF9] px-3 text-sm text-[#2B223A] outline-none focus:border-[#2B223A]">
+                        <option value="all">All statuses</option>
+                        <option value="published">Published</option>
+                        <option value="draft">Drafts</option>
+                    </select>
+                </label>
+                <div className="flex min-h-11 items-center justify-center rounded-xl border border-[#E6DDD2] bg-[#F1EBE2] px-4 text-xs font-semibold text-[#554A5E]">{visibleAnime.length} uploaded title{visibleAnime.length === 1 ? '' : 's'}</div>
             </div>
             <div className="flex-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#2e384d_#1a202c]">
                 {loading ? (
@@ -328,12 +364,13 @@ export default function AnimeAdminPage() {
                     </div>
                 ) : (
                     <div className="space-y-2">
-                        {animeList.map(anime => <AnimeRow key={anime.id} anime={anime} />)}
-                        {animeList.length === 0 && (
-                            <div className="text-center py-12 text-gray-500 text-sm border-2 border-dashed border-gray-700 rounded-sm mx-auto max-w-md bg-[#1f2635]/50">
-                                <Film size={32} className="mx-auto mb-3 opacity-40" />
-                                <p className="font-mono text-xs uppercase tracking-wider">No titles found</p>
-                                <p className="text-[10px] mt-2 opacity-70">Add a catalogue title to start managing its subtitle availability.</p>
+                        {visibleAnime.map(anime => <AnimeRow key={anime.id} anime={anime} />)}
+                        {visibleAnime.length === 0 && (
+                            <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-[#D5C8BC] bg-[#FFFDF9] px-6 py-14 text-center text-[#766B7C]">
+                                <FileText size={32} className="mx-auto mb-3 text-[#A65A55]" />
+                                <p className="font-semibold text-[#2B223A]">No uploaded subtitles yet</p>
+                                <p className="mt-2 text-sm">Create a title and upload its first subtitle from the Subtitles workspace.</p>
+                                <Link href="/admin/subtitles?mode=upload" className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#2B223A] px-4 text-sm font-semibold text-white hover:bg-[#44334D]"><Plus size={15} /> Upload subtitles</Link>
                             </div>
                         )}
                     </div>
