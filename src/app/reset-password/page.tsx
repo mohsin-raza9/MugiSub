@@ -5,8 +5,20 @@ import { authClient } from "@/lib/auth-client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, RefreshCw, CheckCircle2, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { resetPasswordSchema, sanitizeInput } from "@/lib/validation";
-import AuthPageLayout from '@/components/AuthPageLayout';
 import Link from 'next/link';
+
+function ResetCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mugi-reset-page">
+      <main className="mugi-reset-card">
+        <Link className="mugi-reset-brand" href="/" aria-label="MugiSub home">
+          <img src="/logo-small.svg" alt="MugiSub" width="500" height="70" />
+        </Link>
+        {children}
+      </main>
+    </div>
+  );
+}
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -89,7 +101,7 @@ function ResetPasswordForm() {
 
   if (success) {
     return (
-      <AuthPageLayout>
+      <ResetCard>
         <div className="mugi-auth-result">
         <CheckCircle2 size={36} className="mugi-auth-status-icon is-success" />
         <h1>Password reset complete</h1>
@@ -98,13 +110,13 @@ function ResetPasswordForm() {
         </p>
         <Link href="/auth" className="mugi-auth-primary">Return to sign in</Link>
         </div>
-      </AuthPageLayout>
+      </ResetCard>
     );
   }
 
   if (!token) {
     return (
-      <AuthPageLayout>
+      <ResetCard>
         <div className="mugi-auth-result">
         <AlertCircle size={36} className="mugi-auth-status-icon is-error" />
         <h1>Reset link unavailable</h1>
@@ -113,11 +125,12 @@ function ResetPasswordForm() {
         </p>
         <Link href="/auth" className="mugi-auth-primary">Back to sign in</Link>
         </div>
-      </AuthPageLayout>
+      </ResetCard>
     );
   }
 
   return (
+    <ResetCard>
     <div className="mugi-auth-reset-form-wrap">
       <div className="mugi-auth-heading">
         <p className="mugi-auth-eyebrow">ACCOUNT SECURITY</p>
@@ -228,18 +241,19 @@ function ResetPasswordForm() {
         </div>
       </form>
     </div>
+    </ResetCard>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
     <Suspense fallback={
-      <AuthPageLayout>
+      <ResetCard>
         <div className="mugi-auth-result">
           <RefreshCw size={16} className="animate-spin" />
           Loading reset form…
         </div>
-      </AuthPageLayout>
+      </ResetCard>
     }>
       <ResetPasswordForm />
     </Suspense>
