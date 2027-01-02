@@ -149,14 +149,12 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
         if (res.error) {
           const errorCode = String(res.error.code || '').toUpperCase();
           const errorMessage = String(res.error.message || '').toLowerCase();
-          const accountAlreadyExists =
-            errorCode === 'USER_ALREADY_EXISTS' ||
+          const accountAlreadyExists = errorCode === 'USER_ALREADY_EXISTS' ||
             errorCode === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' ||
             errorCode === 'EMAIL_ALREADY_EXISTS' ||
             errorMessage.includes('already exists') ||
             errorMessage.includes('already registered') ||
             errorMessage.includes('email already');
-
           setError(accountAlreadyExists
             ? "This email is already registered. Please sign in."
             : "We couldn’t create the account with those details. Please check them and try again.");
@@ -186,16 +184,16 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
           redirectTo: "/reset-password",
         });
 
-        // Always show the same generic confirmation for security
-        setSuccessMsg("If an account matches that email address, a password reset link has been dispatched.");
-        setMode("login");
+        // Always show the same generic confirmation for security and keep the
+        // user on this screen so they can safely request the link again.
+        setSuccessMsg("If an account matches that email address, we’ll send a reset link. Check your inbox and spam folder.");
       }
     } catch {
       setError(mode === "login"
         ? "Unable to sign in right now. Please try again."
         : mode === "register"
           ? "We couldn’t create the account right now. Please try again."
-          : "We couldn’t process that request right now. Please try again.");
+          : "We couldn’t send the password reset email right now. Please try again shortly.");
     } finally {
       setLoading(false);
     }
@@ -413,7 +411,7 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
                       <input
                         id="register-email"
                         type="email"
-                      autoComplete="email"
+                        autoComplete="email"
                         placeholder="user@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -439,6 +437,7 @@ const AuthBox = ({ googleOAuthAvailable = false, emailVerificationRequired = tru
                       required
                       className="w-full bg-[#E8F0FE] border border-[#34394d] px-2.5 py-1.5 text-[12px] text-black outline-none focus:border-black"
                     />
+                    <p className="mt-2 text-xs leading-5 text-[#766B7C]">Enter the email linked to your MugiSub account. We’ll send a secure one-time reset link if the account exists.</p>
                   </div>
                 )}
 
