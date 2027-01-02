@@ -30,7 +30,7 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === "/link-social" && ctx.body?.provider === "google") {
+      if (requireEmailVerification && ctx.path === "/link-social" && ctx.body?.provider === "google") {
         const currentSession = ctx.request
           ? await auth.api.getSession({ headers: ctx.request.headers })
           : null;
@@ -90,7 +90,7 @@ export const auth = betterAuth({
   account: {
     accountLinking: {
       enabled: true,
-      requireLocalEmailVerified: true,
+      requireLocalEmailVerified: requireEmailVerification,
       trustedProviders: ["google"],
       allowDifferentEmails: false,
     },
