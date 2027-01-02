@@ -140,6 +140,16 @@
 .mugi-auth-account-actions > * { flex:1; text-align:center; text-decoration:none; }
 .mugi-auth-account-actions button { font-size:.88rem; }
 .mugi-auth a:focus-visible, .mugi-auth button:focus-visible { outline:3px solid #FF665B; outline-offset:3px; }
+.mugi-reset-page { min-height:100vh; display:grid; place-items:center; padding:clamp(1rem,4vw,3rem); background:#F7F3EB; color:#2B223A; font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
+.mugi-reset-card { width:min(100%,480px); padding:clamp(1.5rem,4vw,3rem); border:1px solid #E6DDD2; border-radius:24px; background:#FFFDF9; box-shadow:0 24px 70px #2b223a18; }
+.mugi-reset-brand { display:inline-flex; margin-bottom:2.5rem; }
+.mugi-reset-brand img { display:block; width:auto; height:42px; }
+.mugi-reset-card .mugi-auth-heading { margin-bottom:1.5rem; }
+.mugi-reset-card .mugi-auth-heading h1 { font-size:clamp(2rem,5vw,2.75rem); }
+.mugi-reset-card .mugi-auth-form { width:100%; }
+.mugi-reset-card .mugi-auth-primary { text-decoration:none; }
+.mugi-reset-card .mugi-auth-result { min-height:260px; justify-content:center; }
+.mugi-reset-card .mugi-auth-result .mugi-auth-primary { width:100%; }
 
 @media (max-width: 760px) {
   .mugi-auth { align-items: start; padding: .75rem; }
@@ -154,6 +164,10 @@
   .mugi-auth-actions { flex-direction:column; }
   .mugi-auth-actions > * { width:100%; }
   .mugi-auth-account-actions { flex-direction:column; }
+  .mugi-reset-page { align-items:start; padding:.75rem; }
+  .mugi-reset-card { margin-top:1rem; border-radius:18px; padding:1.5rem; }
+  .mugi-reset-brand { margin-bottom:2rem; }
+  .mugi-reset-brand img { height:36px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
