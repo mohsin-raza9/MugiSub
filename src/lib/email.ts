@@ -68,12 +68,13 @@ export async function sendPasswordResetEmail({
       : url;
 
   if (!resend) {
-    console.warn(`Password reset email not sent; correlation ID: ${randomUUID()}`);
-    return;
+    const correlationId = randomUUID();
+    console.error(`Password reset email service is not configured; correlation ID: ${correlationId}`);
+    throw new Error("Password reset email service is not configured");
   }
 
   try {
-    await resend.emails.send({
+    const { error } = await resend.emails.send({
       from: fromEmail,
       to: email,
       subject: "Reset your password - MugiSub",
@@ -83,8 +84,11 @@ export async function sendPasswordResetEmail({
         companyName: "MugiSub",
       }),
     });
+    if (error) throw new Error("Password reset email delivery failed");
   } catch {
-    console.error(`Password reset email delivery failed; correlation ID: ${randomUUID()}`);
+    const correlationId = randomUUID();
+    console.error(`Password reset email delivery failed; correlation ID: ${correlationId}`);
+    throw new Error("Password reset email delivery failed");
   }
 }
 
